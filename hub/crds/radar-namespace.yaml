@@ -1,9 +1,9 @@
-# The radar namespace — hub-only test app, ambient-enrolled (the
-# fleet convention: the ns pods join the mesh; kiali sees the
-# gateway->radar legs).
+# The radar namespace — hub-only test app. NOT ambient-enrolled
+# (live-proven 2026-12-01: an enrolled ns breaks cert-manager's
+# ACME solver hop — the gateway->solver:8089 traversal 503s under
+# the ztunnel capture; flux-system/istio-system (where every other
+# cert issued) are un-enrolled too).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: radar
-  labels:
-    istio.io/dataplane-mode: ambient
