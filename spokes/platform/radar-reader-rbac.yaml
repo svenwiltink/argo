@@ -18,7 +18,8 @@ rules:
     resources: ["users", "groups"]
     verbs: ["impersonate"]
   - apiGroups: ["authorization.k8s.io"]
-    resources: ["selfsubjectaccessreviews", "selfsubjectreviews"]
+    resources: ["subjectaccessreviews", "selfsubjectaccessreviews",
+                "selfsubjectreviews"]
     verbs: ["create"]
   # the spoke's read surface: the core + the flux groups
   - apiGroups: [""]
