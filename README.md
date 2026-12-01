@@ -26,18 +26,21 @@ The root build (`hub/`) carries ONLY the layer CRs; the hub's levels
 are `crds`/`base`/`charts`/`plain` (same semantics), plus the
 `spokes` layer (the wiring chain — below).
 
-## The wiring — ONE ResourceSet, the fleet list inside it
+## The wiring — THREE ResourceSets by concern, the fleet list in each
 
-`spokes/resourceset.yaml` is the whole wiring: `spec.inputs` carries
-ONE ENTRY PER SPOKE (the fleet list), and per input the template
-renders SEVEN objects — the hub Namespace (a plain object — no
-chicken-and-egg), the `identity` KS (flux-system; decrypts the
-credential into the namespace), the `kiali-remote` HelmRelease (the
-UPSTREAM kiali-server chart, fetched from kiali's own helm repo and
-rendered with the reader-only flags — NO vendored RBAC anywhere),
-and the four layer KSs. The template carries ONLY per-input values (namespaces,
-targetNamespace, the istio clusterName JSON-patches, the charts
-injection).
+`spokes/rs-identity.yaml`, `rs-platform.yaml`, `rs-addons.yaml` are
+the whole wiring, one file per concern, each rendering its slice per
+fleet-list entry (2 + 3 + 2 objects): the identity (the hub
+Namespace — a plain object, no chicken-and-egg — + the `identity` KS
+decrypting the credential), the platform (the spoke-side platform KS
++ the base KS pointing at THE fleet build `./base` + the
+`kiali-remote` HelmRelease — the upstream chart, NO vendored RBAC),
+and the add-ons (the charts/plain KSs). The templates carry ONLY
+per-input values (namespaces, targetNamespace, the istio clusterName
+JSON-patches, the charts injection). The gate's cross-RS wall: all
+three lists IDENTICAL and matching the tree. NEVER delete an RS
+lightly — each GCs exactly its own slice (deleting `rs-addons` alone
+= every spoke's opt-ins, scoped).
 
 Onboarding = the spoke's dir under `spokes/clusters/<name>/` + one
 line in the list; decommission = the reverse — the RS garbage-collects
@@ -83,7 +86,9 @@ fluxcd-v3/
 │   └── kustomization.yaml      the root build: the layer CRs
 └── spokes/
     ├── kiali-repository.yaml     the upstream kiali helm repo (the fetch)
-    ├── resourceset.yaml         ★ THE wiring: the fleet list + the template
+    ├── rs-identity.yaml         ★ the wiring, by concern:
+    ├── rs-platform.yaml         ★   identity (ns + sops KS) / platform
+    ├── rs-addons.yaml           ★   (the KSs + the kiali HR) / add-ons
     ├── platform/               the shared spoke-side platform build
     │                           (namespaces + vendored CRDs + the
     │                           kiali reader + the ztunnel relay;

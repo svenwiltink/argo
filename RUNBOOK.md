@@ -624,11 +624,24 @@ Caveats (accepted):
 
 ## 13. The wiring inputs — the fleet list (and the generator ledger)
 
-`spokes/resourceset.yaml` carries `spec.inputs` — ONE ENTRY PER
-SPOKE. The list and `spokes/clusters/*/` must agree in BOTH
-directions (`make check`'s drift wall). Onboarding = the dir + one
-line; decommission = the reverse (the RS GCs exactly that input's
-objects — probe-proven). The input identity is the id =
+The wiring is THREE ResourceSets by concern (rs-identity /
+rs-platform / rs-addons), each carrying the SAME `spec.inputs` —
+ONE ENTRY PER SPOKE. The gate's drift wall: all three lists
+IDENTICAL + matching `spokes/clusters/*/` both ways. Onboarding =
+the dir + the line in each RS; decommission = the reverse (each RS
+GCs exactly its input's slice — probe-proven). NEVER delete an RS
+lightly; each GCs its own slice (rs-addons alone = the opt-ins).
+
+The RS-SPLIT MIGRATION (live-proven 2026-12-01, zero churn): the
+old single RS's GC deletes everything it rendered before the new
+RSs re-render — the recipe held it: SUSPEND the prune:true KSs,
+strip charts/plain/identity + the kiali-remote HR (they die
+without pruning/uninstalling; the new RSs SSA-adopt the live
+objects), then delete the old RS. The only residue: the hub ns +
+credential churn once (a seconds gap the kubeConfig'd KSs retry
+through; the spoke's workloads never notice — they run no flux).
+The split itself verified zero-churn: istiod/podinfo/the reader SA
+ages unchanged. The input identity is the id =
 `adler32("<namespace>/<name>")` — for a static entry the RS's ns +
 the input's name. Live-proven at the generator removal: the
 AG-era artifact (flux-system/k8x0s) and the static entry
