@@ -66,7 +66,9 @@ fluxcd-v3/
 ├── base/                       the MANDATORY platform charts (istio
 │   │                           ambient, cert-manager) — flat: the
 │                               namespaces live NEXT TO the charts
-├── components/                 OPT-IN, cluster-agnostic, routed
+├── components/                 the SPOKE-SHARED library only (vm-
+│                               operator, kiali-remote, ztunnel-
+│                               relay); hub-only content lives in hub/
 │                               BY FILE (helm → hub-side levels;
 │                               plain → spoke-side levels)
 ├── hub/                        the HUB cluster (the FI syncs ./hub)
@@ -98,12 +100,14 @@ cert-manager (the platform helm rides the hub's `base` and every
 spoke's RS-rendered `base` KS); the vendored gateway-api CRDs ride
 the spoke `platform` build.
 
-**Opt-in (`components/`)**: the gateway profiles (hub-only — spokes
-are mesh-internal: no ingress, no LB), victoriametrics, kiali (the
-hub's operator + CR; the spokes carry only the reader RBAC via
-`kiali-remote`), flux-web, podinfo (a
-k8x0s-only chart — the per-spoke `charts/` opt-in). A cluster's
-layer builds include exactly what it runs.
+**Opt-in**: hub-only content ships IN `hub/` (the gateway profiles
+under `hub/plain/gateway/` — `public` wired, `private` revived but
+unwired — plus vm-stack, kiali-operator's helm, flux-web folded
+into its app dir, acme-solver, the LE issuer). `components/` keeps
+only the spoke-shared library: vm-operator, kiali-remote (the
+reader RBAC), ztunnel-relay. Podinfo — k8x0s-only — lives in the
+spoke's own dirs. A cluster's layer builds include exactly what it
+runs.
 
 **Fleet observability** (RUNBOOK §12): the hub Kiali observes every
 spoke — disjoint meshes, zero coupling: the reader RBAC on each
