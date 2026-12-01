@@ -1,23 +1,39 @@
-# THE SPOKE'S RADAR VIEW — the supplementary read surface for the shared
-# reader SA (`kiali`, the kiali-remote chart's render). The chart's own
-# kiali-viewer is deliberately narrow (kiali's needs); radar's spoke view
-# additionally needs the flux groups (helm/kustomize/source/the RS
-# operator's controlplane group) and the self-reviews it uses to derive
-# the caller's per-kind visibility. Read-only; rides the shared platform
-# build so every spoke gets it with the mesh prereqs.
+# THE SPOKE'S RADAR SURFACE — both halves (the user's call: "you need
+# both"): (1) the shared reader SA (`kiali`, the kiali-remote chart's
+# render) gets the IMPERSONATE rights radar's per-user model needs on
+# kubeconfig-dir clusters, plus the flux groups for its own cache; the
+# chart's kiali-viewer stays narrow for kiali itself. (2) THE GROUP
+# GATE, spoke-side: keycloak's flux-admin group (the OIDC `groups`
+# claim radar impersonates) → the same read role — without this the
+# impersonated user lands in a cluster with zero access. Rides the
+# shared platform build so every spoke gets both with the mesh prereqs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: radar-spoke-reader
 rules:
+  # the reader SA's per-user impersonation + the self-reviews the
+  # visibility derivation needs
+  - apiGroups: [""]
+    resources: ["users", "groups"]
+    verbs: ["impersonate"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectaccessreviews", "selfsubjectreviews"]
+    verbs: ["create"]
+  # the spoke's read surface: the core + the flux groups
+  - apiGroups: [""]
+    resources: ["namespaces", "pods", "pods/log", "services", "configmaps",
+                "events", "secrets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps", "batch"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets",
+                "jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["helm.toolkit.fluxcd.io", "kustomize.toolkit.fluxcd.io",
                 "source.toolkit.fluxcd.io", "source.extensions.fluxcd.io",
                 "fluxcd.controlplane.io"]
     resources: ["*"]
     verbs: ["get", "list", "watch"]
-  - apiGroups: ["authorization.k8s.io"]
-    resources: ["selfsubjectaccessreviews", "selfsubjectreviews"]
-    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -31,3 +47,18 @@ subjects:
   - kind: ServiceAccount
     name: kiali
     namespace: istio-system
+---
+# THE GROUP GATE, spoke-side: the OIDC `groups` claim radar impersonates
+# on the spoke. The hub's twin is hub/plain/radar/flux-admin-binding.yaml.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: radar-flux-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: radar-spoke-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: flux-admin
