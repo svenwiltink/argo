@@ -37,8 +37,8 @@ every cluster shares, plus the root and the spokes wiring:
   `cluster-k8x0t-kiali` / `cluster-k8x0t-flux-web` (the `groups`
   client scope is a DEFAULT on both); secrets live in
   `plain/*/{oidc-secret,web-config}.enc.yaml` under the fleet key.
-- The authservice gate is PARKED — list `components/authservice` +
-  add `plain/authservice` when the first gated app lands.
+- The authservice gate is RETIRED to git history (nothing gated
+  ever landed); the recipe survives in RUNBOOK §7.
 
 ## History
 

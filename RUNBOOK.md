@@ -247,6 +247,11 @@ helm upgrade flux-operator \
 
 ## 7. Gating a host (authservice)
 
+> The authservice COMPONENT is retired to git history
+> (`git log -- components/authservice`) — nothing gated ever
+> landed. This procedure stays as the recipe for the day a gate
+> is needed; the component resurrection is a git checkout away.
+
 Three sync points, all three or the login dies at the callback:
 
 1. **The chain** — `apps/authservice/config.json`: match the

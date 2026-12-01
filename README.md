@@ -87,8 +87,8 @@ fluxcd-v3/
             ├── kubeconfig.enc.yaml   the sops'd admin kubeconfig
             ├── kustomization.yaml    the identity build (credential)
             ├── charts/               opt-in helm (podinfo)
-            └── plain/                opt-in plain (selfsigned-ca,
-                                     vm-stack, kiali-remote)
+            └── plain/                opt-in plain (the spoke's
+                                     own dirs — podinfo's namespace)
 ```
 
 ## Component catalog
@@ -101,7 +101,7 @@ the spoke `platform` build.
 **Opt-in (`components/`)**: the gateway profiles (hub-only — spokes
 are mesh-internal: no ingress, no LB), victoriametrics, kiali (the
 hub's operator + CR; the spokes carry only the reader RBAC via
-`kiali-remote`), flux-web, authservice, selfsigned-ca, podinfo (a
+`kiali-remote`), flux-web, podinfo (a
 k8x0s-only chart — the per-spoke `charts/` opt-in). A cluster's
 layer builds include exactly what it runs.
 
