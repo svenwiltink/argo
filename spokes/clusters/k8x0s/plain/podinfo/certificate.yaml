@@ -1,0 +1,17 @@
+# TLS for podinfo.k8x0s.svenwiltink.nl — cert-manager via
+# letsencrypt-prod; Certificate + Secret HERE (same-ns certRef).
+# Requires the DNS wildcard *.k8x0s.svenwiltink.nl to point at the
+# spoke's LB VIP (the ACME HTTP-01 self-check resolves the hostname
+# publicly) — the pre-cert RUNBOOK step.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: podinfo-k8x0s
+  namespace: podinfo
+spec:
+  secretName: podinfo-k8x0s-tls
+  dnsNames:
+    - podinfo.k8x0s.svenwiltink.nl
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer

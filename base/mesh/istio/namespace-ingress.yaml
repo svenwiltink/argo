@@ -12,10 +12,11 @@
 #                   flipped 2026-12-01: without the enrollment there
 #                   are no gateway->service edges in the graph.
 #
-# HUB-ONLY (a separate FILE from namespace.yaml since 2026-12-01:
-# spokes carry no ingress — the profile's crds build picks only
-# namespace.yaml). The Gateway object itself is
-# hub/plain/gateway/public, likewise hub-only now.
+# HUB's pick (a separate FILE from namespace.yaml since 2026-12-01:
+# the hub's crds build picks it beside namespace.yaml). The Gateway
+# object: hub/plain/gateway/public. k8x0s — the one spoke with an
+# ingress — carries its own spoke-local copies in its plain build
+# (spokes/clusters/k8x0s/plain/gateway/), never this shared file.
 apiVersion: v1
 kind: Namespace
 metadata:
