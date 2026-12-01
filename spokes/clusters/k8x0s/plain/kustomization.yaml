@@ -1,31 +1,10 @@
 # k8x0s's PLAIN OPT-INS — everything applied TO the spoke: the
-# pre-install namespaces of its charts, the self-signed CA chain, the
-# VM stack, and the per-spoke telemetry relay config (the vmagent
-# stamp: a kustomize patch HERE, not a KS patch — the opt-in carries
-# its own config).
+# self-signed CA chain + the spoke's own plain dirs (podinfo's
+# namespace). The telemetry LEFT this level: the ztunnel relay is a
+# PLATFORM component now (spokes/platform + the RS's per-spoke
+# cluster stamp) — the spoke keeps NO local metrics store.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../../../components/podinfo/namespace.yaml
   - ../../../../components/selfsigned-ca
-  - ../../../../components/vm-stack
   - podinfo
-patches:
-  # the telemetry relay: the vmagent dual-writes to the hub vmsingle
-  # (the relay LB) with every series stamped cluster=k8x0s
-  - target:
-      group: operator.victoriametrics.com
-      kind: VMAgent
-      name: internalmetrics
-    patch: |-
-      apiVersion: operator.victoriametrics.com/v1beta1
-      kind: VMAgent
-      metadata:
-        name: internalmetrics
-      spec:
-        externalLabels:
-          cluster: k8x0s
-        remoteWrite:
-          - url: "http://vmsingle-internalmetrics.victoriametrics.svc:8429/api/v1/write"
-          - url: "http://89-41-170-155.haip.transip.net:8429/api/v1/write"
-

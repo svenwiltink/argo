@@ -1,11 +1,9 @@
 # k8x0s's CHART OPT-INS — the helm class, hub-side (the charts KS
 # applies this with targetNamespace + the kubeConfig injection: every
-# HelmRelease here installs into the spoke). FILE picks from the flat
-# components; the namespaces ride the plain build (pre-install) or are
-# helm-created.
+# HelmRelease here installs into the spoke). The spoke's own chart
+# dirs carry their manifests (the per-spoke locality rule: a spoke's
+# content lives in its dirs, picked by inclusion here).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../../../components/podinfo/repository.yaml
-  - ../../../../components/podinfo/release.yaml
   - podinfo

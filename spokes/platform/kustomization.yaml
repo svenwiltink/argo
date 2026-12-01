@@ -1,8 +1,9 @@
-# THE SPOKE-SIDE PLATFORM PREREQS — applied to every spoke by the
-# platform KS (rendered by the ResourceSet): the namespaces (the
-# platform helm creates its releases into them), the vendored
-# gateway-api CRDs, and the kiali remote-cluster reader (fleet
-# observability, RUNBOOK §12). Plain objects only — the RS's platform
+# THE SPOKE-SIDE PLATFORM — applied to every spoke by the platform
+# KS (rendered by the ResourceSet): the namespaces (the platform
+# helm creates its releases into them), the vendored gateway-api
+# CRDs, the kiali remote-cluster reader, and the ztunnel relay (the
+# spoke's ONLY telemetry: the ambient L4 series, remote-written to
+# the hub — RUNBOOK §12). Plain objects only — the RS's platform
 # helm installs everything else.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -12,3 +13,4 @@ resources:
   - ../../components/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds
   - ../../components/kiali-remote
+  - ../../components/ztunnel-relay

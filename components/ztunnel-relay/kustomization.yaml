@@ -1,0 +1,12 @@
+# THE ZTUNNEL RELAY — the spoke's ONLY telemetry: one vmagent
+# scraping the ambient data plane (ztunnel) and remote-writing
+# STRAIGHT to the hub relay LB. No local store — the spoke keeps no
+# metrics; the hub vmsingle is the fleet's single endpoint. A
+# PLATFORM component (rides spokes/platform for every standard
+# spoke); the per-spoke `cluster` stamp is NOT here — the
+# ResourceSet's platform KS patches it per input.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - vmagent.yaml
+  - ztunnel-scrape.yaml

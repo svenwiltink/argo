@@ -1,0 +1,27 @@
+# Scoped to THIS component's podscrape by name (the vm-operator's
+# apis.Selector shape — matchNames, the same family as the
+# podscrape's own namespaceSelector). The CRD is LAX: a dropped
+# field scrapes NOTHING (the "operational CR, zero targets" trap) —
+# verify the operator's rendered config + live targets after any
+# change, never trust the accepted spec alone.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAgent
+metadata:
+  name: ztunnel-relay
+  namespace: victoriametrics
+spec:
+  replicaCount: 1
+  scrapeInterval: 30s
+  selectAllByDefault: false
+  podScrapeSelector:
+    matchNames:
+      - ztunnel
+  remoteWrite:
+    - url: "http://89-41-170-155.haip.transip.net:8429/api/v1/write"
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi

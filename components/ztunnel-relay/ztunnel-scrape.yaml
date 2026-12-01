@@ -1,0 +1,21 @@
+# The ambient mesh L4 data plane: ztunnel's metrics port carries the
+# per-pod traffic stats (istio_tcp_*) — the only series the spoke
+# relays to the hub. The podscrape lives in the agent's namespace
+# and explicitly targets istio-system's ztunnel pods (a VMPodScrape
+# discovers pods ONLY in its own namespace otherwise — the k8xq5
+# zero-targets lesson).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: ztunnel
+  namespace: victoriametrics
+spec:
+  namespaceSelector:
+    matchNames:
+      - istio-system
+  selector:
+    matchLabels:
+      app: ztunnel
+  podMetricsEndpoints:
+    - port: ztunnel-stats
+      honorLabels: true

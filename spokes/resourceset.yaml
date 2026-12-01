@@ -88,6 +88,21 @@ spec:
         kubeConfig:
           secretRef:
             name: spoke-kubeconfig
+        patches:
+          # the per-input telemetry stamp: the platform's ztunnel
+          # relay forwards every series as cluster=<spoke> (the hub
+          # vmsingle/kiali attribute the fleet's L4 edges; the
+          # shared platform build stays generic — the stamp lives
+          # HERE, with the other per-input values)
+          - target:
+              group: operator.victoriametrics.com
+              kind: VMAgent
+              name: ztunnel-relay
+            patch: |-
+              - op: add
+                path: /spec/externalLabels
+                value:
+                  cluster: << inputs.name >>
     - apiVersion: kustomize.toolkit.fluxcd.io/v1
       kind: Kustomization
       metadata:
