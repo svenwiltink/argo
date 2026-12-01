@@ -28,4 +28,3 @@ patches:
           - url: "http://vmsingle-internalmetrics.victoriametrics.svc:8429/api/v1/write"
           - url: "http://89-41-170-155.haip.transip.net:8429/api/v1/write"
 
-# content-bump probe: the artifact digest must change, the input id must NOT

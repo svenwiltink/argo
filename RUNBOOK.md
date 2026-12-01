@@ -421,6 +421,8 @@ Phase A→C.
 | New cluster = new LB address (dead DNS; ACME starves) + the DENY range hardcoded an old pool (403s) | verify the LB in range BEFORE the first cert; the DENY range is a per-cluster value (lb-range.yaml) |
 | The PROXY-protocol annotation chain is inert on this istio build | documented as-is; reason about DENY sources as the raw TCP peer |
 | The kiali CRD has no auth.openid.client_secret — deployment.secret_name IS the mount path | the confidential-client recipe rides the component |
+| A bare `ghcr.io/...` URL is an invalid HelmRepository spec — the charts KS stuck False on validation | OCI chart repos always carry the `oci://` scheme |
+| Stripping a KS finalizer does NOT survive a source revision bump: the reconcile re-adds it before the RS's input-id GC → the prune:true KSs finalized-pruned anyway (paid twice) | for an input-identity migration: SUSPEND the prune:true KSs first, THEN strip their finalizers, migrate, unsuspend (§13) |
 | The `groups` client scope must be a DEFAULT scope on every keycloak client | the console checklist per client (§1) |
 | Cross-ns route→ListenerSet attachment does not work on this istio build | ListenerSet + route always same-ns (the app component owns both) |
 | Gateway API demands the ReferenceGrant in the SECRET's namespace | same-ns certRefs only (the one documented exception: a future shared wildcard cert) |
@@ -433,76 +435,69 @@ Phase A→C.
 The canonical flux hub-spoke shape: everything the spoke owns on
 the hub lives in a namespace named after it; the spoke itself gets
 namespaces, helm releases and CRs — never a flux object.
+Registration is the DIRECTORY TREE (§13): a spoke exists iff
+`spokes/clusters/<name>/` does — no inputs entry, no layer listing,
+no wiring content.
 
 ### Git (the whole bootstrap — nothing to run on the spoke)
 
-1. Copy `clusters/k8x0t/spokes/k8x0s/` →
-   `clusters/k8x0t/spokes/<name>/` (TWO files: the hub Namespace +
-   the sops'd kubeconfig) and add `- name: <name>` to the shared
-   ResourceSet's `spec.inputs`
-   (`clusters/k8x0t/spokes/resourceset.yaml`). The four layer KSs
-   are RENDERED from the ResourceSet template (the `<< inputs.name >>`
-   interpolations carry the namespace, targetNamespace, the cluster
-   telemetry stamp and the istio clusterName patches) — a standard
-   spoke writes NO wiring content. List the dir in
-   `clusters/k8x0t/spokes/kustomization.yaml`.
-2. A spoke that needs DIFFERENT content does not fork the profile:
-   create thin per-spoke build dirs that include the profile and
-   override (kustomize composition), and point that spoke's KS CRs
-   at them instead. Routing files of a MIXED component (helm +
-   standard objects): helm files + `valuesFrom` config → the helm
-   level they serve (`base` platform / `charts` add-on, hub-side —
-   the gate allowlists their kinds); spoke-consumed plain objects →
-   `crds` (pre-install) or `plain` (post-operator).
-3. Mint the spoke kubeconfig (the KaaS `customer-admin` token —
-   check its JWT `exp`; rotate by re-running this step before it
-   expires) and sops it over the wiring's `kubeconfig.enc.yaml`
-   (the `.keys/` round-trip; plaintext input ends in `.enc.yaml`).
-4. `make check`, commit the EXPLICIT paths, push. The spokes layer
-   converges: namespace → kubeconfig secret (decrypted in-flight) →
-   the four KSs.
+1. Create `spokes/clusters/<name>/` with:
+   - `kubeconfig.enc.yaml` — the spoke admin kubeconfig, sops'd
+     via the `.keys/` round-trip (mint the KaaS `customer-admin`
+     token; check its JWT `exp` — rotate by re-sopsing over the
+     same file);
+   - `kustomization.yaml` — the identity build (the credential
+     only; the hub Namespace is rendered by the ResourceSet);
+   - optionally `charts/` + `plain/` — the spoke's opt-in builds:
+     thin per-spoke dirs that pick shared `components/` files.
+     A spoke needing DIFFERENT content does not fork anything —
+     the file picks + patches are local to its dirs (routing
+     rule: helm + `valuesFrom` config → `charts`; spoke-consumed
+     plain → pre-install ns/CRD files → `plain`).
+2. `make check` (renders every build + the RS per spoke dir),
+   commit the EXPLICIT paths, push. The chain (§13) discovers the
+   dir; the ResourceSet renders SIX objects per spoke: the hub
+   Namespace + the `identity` KS (flux-system — decrypts the
+   kubeconfig secret into the namespace) + the platform pair
+   `platform`/`base` (prune: false) + the add-on pair
+   `charts`/`plain` (prune: true).
 
 ### Convergence + verification
 
-- `crds` applies instantly (the profile's namespace files +
-  vendored gateway-api CRDs on the spoke). `base` and `charts`
-  apply hub-side instantly — the HUB's helm-controller then
-  installs both into the spoke through `spec.kubeConfig`. `plain`
-  retry-converges once the base/charts layers' operators register
-  their CRDs on the spoke (~minutes on a cold spoke).
-- Hub: `kubectl -n <name> get ks` (four, Ready) and
-  `flux -n <name> get hr` (the spoke's releases, hub-side).
-- Spoke: `helm ls -A` (the platform releases), the platform pods
-  (istiod/cni/ztunnel, cert-manager, vm-operator), the CRs (Gateway,
-  the CA chain, VMSingle) — and ZERO flux objects:
+- `platform` applies the spoke's namespaces + vendored CRDs + the
+  kiali reader (kubeConfig'd). `base` + `charts` apply hub-side —
+  the HUB's helm-controller installs the releases into the spoke
+  through the injected `spec.kubeConfig`. `plain` applies
+  spoke-side and retry-converges once the operators register
+  their CRDs (~minutes on a cold spoke).
+- Hub: `kubectl -n <name> get ks` (four, Ready) +
+  `kubectl -n flux-system get ks identity` + the chain states
+  (§13: the AG, the provider, the RS — all Ready).
+- Spoke: the platform pods (istiod/cni/ztunnel, cert-manager,
+  vm-operator), the CRs — and ZERO flux objects:
   `kubectl get gitrepository,ocirepository,helmrelease,kustomization -A`
   returns nothing.
 - The first exposed host: verify the DENY admits the LB's SNAT pool
   (403 through the gateway = the pool drifted — fix the component
   default; no per-cluster patches exist; RUNBOOK §5).
 
-### Decommission + rotation (manual — the platform layers are
-### prune: false; the add-on layers prune with git)
+### Decommission + rotation
 
-- Removing a spoke from git does NOT delete the platform anywhere:
-  the platform KSs (crds, base) are prune: false, and a deleted KS
-  leaves its objects in place anyway (flux prunes on reconcile, not
-  on KS deletion — true for the pruned add-on KSs too). Delete the
-  hub KSs (`kubectl -n <name> delete ks`), then clean the spoke
-  cluster itself (or delete the cluster), then the hub namespace.
-  Dropping an ADD-ON from the profile's charts/plain builds DOES
-  remove it from every standard spoke (prune: true) — that is the
-  intended git-managed behavior.
-- Decommissioning a spoke = REMOVE ITS INPUTS ENTRY from the
-  ResourceSet: the operator garbage-collects exactly that input's
-  rendered KSs (live-proven with a probe: the removed input's
-  objects go, the others survive); the prune:false KS deletions
-  leave the spoke's own objects in place — then clean the hub
-  namespace (the ns + kubeconfig secret files) and the spoke itself.
-  NEVER delete the `spokes` ResourceSet object itself — that deletes
-  EVERY spoke's wiring at once (the same GC, fleet-wide).
+- Decommissioning a spoke = `git rm -r spokes/clusters/<name>`,
+  push. The chain GCs in order (§13): the AG drops the artifact →
+  the provider drops the input → the ResourceSet garbage-collects
+  exactly that input's rendered objects (live-proven: the removed
+  input's objects go, the others survive). The `charts`/`plain`
+  KS deletions FINALIZE-PRUNE their inventories (the add-ons
+  uninstall from the spoke); the `platform`/`base` KS deletions
+  leave the spoke's platform in place (prune: false — the mesh
+  is a manual cleanup or dies with the cluster); the hub Namespace
+  deletion takes the credential secret with it. Then the spoke
+  cluster itself. NEVER delete the `spokes` ResourceSet object —
+  that deletes EVERY spoke's wiring at once (the same GC,
+  fleet-wide).
 - Rotating the kubeconfig = sops the new one over the same
-  `kubeconfig.enc.yaml`, push — the spokes layer re-applies the
+  `kubeconfig.enc.yaml`, push — the identity KS re-applies the
   secret and the controllers pick it up on their next reconcile.
 
 ### Resetting a spoke cluster (live-proven 2026-12-01, k8x0s)
@@ -607,3 +602,57 @@ Caveats (accepted):
 - The vm-operator DROPS unknown per-remoteWrite fields silently
   (lax CRD, strict Go API — live-proven with per-target
   `relabelConfigs`): use `spec.externalLabels`.
+
+## 13. The input chain — ArtifactGenerator → provider → ResourceSet
+
+Registration is the directory tree; three objects in `spokes/`,
+nothing per-spoke:
+
+1. **`artifact-generator.yaml`** — the `source-watcher` (an EXTRA
+   FluxInstance component — `spec.components` patched live on the
+   hub's FI; the FI is bootstrapped OUTSIDE git, so the component
+   list is a manual-patch surface) decomposes the repo:
+   `pathPattern: "@fleet/spokes/clusters/{name}"` generates ONE
+   ExternalArtifact per spoke dir, auto-labeled `name=<spoke>` +
+   `fleet.transip.dev/spoke=true` (the AG's commonMetadata) +
+   `app.kubernetes.io/managed-by: source-watcher`. Content-
+   addressed: an unrelated repo change does not even re-digest a
+   spoke's artifact; a spoke-dir change re-digests only that
+   spoke's.
+2. **`input-provider.yaml`** — ONE fleet ResourceSetInputProvider,
+   `type: ExternalArtifact`, `selectors: matchLabels
+   fleet.transip.dev/spoke=true`. Exports one input per artifact:
+   the artifact's labels at the input root + `id`/`name`/
+   `namespace`/`revision`.
+3. **`resourceset.yaml`** — `inputsFrom: spokes`. Renders SIX
+   objects per input (the Namespace, the `identity` KS, the four
+   layer KSs); the template carries ONLY per-input values.
+
+### Identity + churn (probe-proven 2026-12-01)
+
+- The input identity is `id = adler32("<ns>/<artifact-name>")` —
+  computed: `adler32("flux-system/k8x0s") = 1021511295`, matching
+  the export. STABLE across artifact revisions (name-derived, not
+  digest-derived).
+- **Content-bump probe**: a spoke-dir-only change → the artifact
+  digest moved (`sha256:155747… → a77ed3c…`), the id did NOT, the
+  four KS ages kept growing, the pods untouched. Spoke content
+  changes NEVER touch the wiring.
+- **No-op probe**: an unrelated repo change → no artifact revision
+  change at all (content-addressed decomposition).
+- **The migration cost (paid twice, then understood)**: changing
+  the input IDENTITY (the provider-type switches: inline → Static
+  → ExternalArtifact) makes the RS treat the spoke as a NEW input:
+  the old input's rendered KSs are GC'd, and the prune:true KSs'
+  deletion-finalizers PRUNE their inventories (the add-ons
+  uninstall; the platform survives — prune: false). Stripping the
+  KS finalizers does NOT prevent it: the source revision bump
+  re-triggers every KS reconcile, which RE-ADDS the finalizer
+  before the GC runs. THE RECIPE for a future identity migration:
+  SUSPEND the prune:true KSs (`spec.suspend: true`) → strip their
+  finalizers → migrate → unsuspend. (The finalizer strip DOES work
+  on QUIESCENT objects — it saved the platform during the
+  inline→base-KS helm migration.)
+- kustomize v5.8.3 does NOT glob resource paths (directory or
+  file globs — both fail with `evalsymlink failure on '*')`; the
+  dir-driven include had to ride the RS render instead.
