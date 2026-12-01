@@ -1,8 +1,8 @@
 # THE ADD-ON HELM BUILD — this cluster's opt-in charts (their CRs
 # ride the plain level): kiali-operator (operator-only: cr.create
 # false; the Kiali CR + its SOPS'd oidc secret are per-cluster, in
-# plain/kiali). The vm-operator MOVED UP to the base level — it is
-# platform fleet-wide now (every spoke's ztunnel relay needs it).
+# plain/kiali). The vm-operator moved to the ROOT base/ — it is
+# platform fleet-wide (every spoke's ztunnel relay needs it).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

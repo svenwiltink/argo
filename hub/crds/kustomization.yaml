@@ -10,5 +10,5 @@ resources:
   # hub-only: the gateway dataplane ns (spokes carry no ingress)
   - ../../base/mesh/istio/namespace-ingress.yaml
   - ../../base/cert-manager/namespace.yaml
-  - ../../components/vm-operator/namespace.yaml
+  - ../../base/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds

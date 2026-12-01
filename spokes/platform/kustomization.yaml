@@ -10,7 +10,7 @@ kind: Kustomization
 resources:
   - ../../base/mesh/istio/namespace.yaml
   - ../../base/cert-manager/namespace.yaml
-  - ../../components/vm-operator/namespace.yaml
+  - ../../base/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds
   - ../../components/kiali-remote
   - ../../components/ztunnel-relay

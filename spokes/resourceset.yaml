@@ -1,8 +1,8 @@
 # THE OPINIONATED RESOURCESET — the fleet's definition of a cluster.
 # Per inputs entry it renders FOUR Kustomizations — the platform pair
 # plus the two opt-in levels. The CONTENT is not here: the base KS
-# points at THE SAME fleet platform build the hub itself applies
-# (./hub/base — the istio/cert-manager/vm-operator picks;
+# points at THE fleet platform build at the root (./base — the
+# istio/cert-manager/vm-operator picks the hub also includes;
 # istio, cert-manager, vm-operator — the single source of truth) and
 # the platform KS at spokes/platform (the namespaces + the vendored
 # CRDs + the kiali reader). Only the PER-INPUT values live in this
@@ -117,7 +117,7 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./hub/base
+        path: ./base
         prune: false
         targetNamespace: << inputs.name >>
         patches:

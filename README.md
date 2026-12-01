@@ -63,9 +63,12 @@ fluxcd-v3/
 │                               spoke-class-check / rs-render-check
 │                               — `make check` gates every commit
 ├── RUNBOOK.md                  §10 the spoke procedure, §13 the chain
-├── base/                       the MANDATORY platform charts (istio
-│   │                           ambient, cert-manager) — flat: the
-│                               namespaces live NEXT TO the charts
+├── base/                       THE FLEET PLATFORM: the helm library
+│                              # (istio ambient, cert-manager, vm-operator)
+│                              # + kustomization.yaml — the ONE platform
+│                              # build the hub includes and every spoke's
+│                              # base KS points at (namespaces UNPICKED
+│                              # beside the charts)
 ├── components/                 the SPOKE-SHARED library only (vm-
 │                               operator, kiali-remote, ztunnel-
 │                               relay); hub-only content lives in hub/

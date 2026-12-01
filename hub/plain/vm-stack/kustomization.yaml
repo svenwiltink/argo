@@ -2,7 +2,7 @@
 # + the VMPodScrapes). The HUB runs this (its vmsingle is Kiali's
 # fleet-wide endpoint); SPOKES do NOT — they relay ztunnel-only via
 # components/ztunnel-relay (a platform component). These kinds register only after
-# components/vm-operator's helm releases run, so this component
+# base/vm-operator's helm releases run, so this component
 # must ride the layer AFTER the installs (it fail-retries until the
 # CRDs register, then converges) — never next to the operator
 # itself (cold-boot dry-run abort, the kind cluster's live lesson).

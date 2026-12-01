@@ -1,0 +1,21 @@
+# THE FLEET PLATFORM HELM — the ONE build, included by EVERY
+# cluster: the hub's base level (hub/base is a thin include of
+# this) and every spoke's base KS (rendered by the ResourceSet,
+# pointing HERE) apply the SAME picks. The per-spoke differences
+# (the kubeConfig injection, targetNamespace, the istio clusterName
+# patches) ride the RS template, never here. vm-operator is
+# platform fleet-wide (every spoke's ztunnel relay needs it).
+# Repository/release picks ONLY — the namespace files stay
+# UNPICKED beside them (they ride the namespace-y levels: the
+# hub's crds, the spokes' platform). Install-only, ZERO objects
+# of a kind served by a helm release in this same artifact (the
+# cold-boot rule): their CRs ride the plain level.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - mesh/istio/repository.yaml
+  - mesh/istio/release.yaml
+  - cert-manager/repository.yaml
+  - cert-manager/release.yaml
+  - vm-operator/repository.yaml
+  - vm-operator/release.yaml
