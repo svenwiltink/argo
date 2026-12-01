@@ -19,7 +19,8 @@ KEY := .keys/flux.agekey
 # Every kustomization dir in the tree. Cluster roots render the whole
 # assembly; component/base/cluster-subdirs render standalone — nothing
 # skips the sweep.
-KS_DIRS := $(shell find base components hub spokes -name kustomization.yaml -exec dirname {} \; 2>/dev/null | sort -u)
+KS_DIRS := $(shell find base components hub spokes -name kustomization.yaml \
+  -exec dirname {} \; 2>/dev/null | sort -u)
 ENC_FILES := $(shell find base components clusters -name '*.enc.yaml' -not -name '.*' 2>/dev/null)
 
 # Kinds that legitimately render WITHOUT a namespace (cluster-scoped
@@ -89,7 +90,7 @@ spoke-class-check: ## the walls: no helm kinds spoke-targeted; the hub-side char
 	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository") | .kind + "/" + .metadata.name' 2>/dev/null); \
 	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm kinds in the spoke-targeted build $$d (the dry-run wall):"; echo "$$out"; fail=1; fi; \
 	done; \
-	for d in spokes/base spokes/clusters/*/ spokes/clusters/*/charts; do \
+	for d in hub/base spokes/clusters/*/ spokes/clusters/*/charts; do \
 	  [ -f "$$d/kustomization.yaml" ] || continue; \
 	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
 	    | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \

@@ -1,7 +1,8 @@
 # THE OPINIONATED RESOURCESET — the fleet's definition of a cluster.
 # Per inputs entry it renders FOUR Kustomizations — the platform pair
 # plus the two opt-in levels. The CONTENT is not here: the base KS
-# points at spokes/base (the FILE picks of the ROOT base yamls —
+# points at THE SAME fleet platform build the hub itself applies
+# (./hub/base — the istio/cert-manager/vm-operator picks;
 # istio, cert-manager, vm-operator — the single source of truth) and
 # the platform KS at spokes/platform (the namespaces + the vendored
 # CRDs + the kiali reader). Only the PER-INPUT values live in this
@@ -116,10 +117,20 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./spokes/base
+        path: ./hub/base
         prune: false
         targetNamespace: << inputs.name >>
         patches:
+          # every platform release installs into the spoke (the
+          # same injection the charts KS carries)
+          - target:
+              kind: HelmRelease
+            patch: |
+              - op: add
+                path: /spec/kubeConfig
+                value:
+                  secretRef:
+                    name: spoke-kubeconfig
           # the per-input istio identity (JSON-patch: spec.values is
           # opaque — a strategic merge would replace the values map)
           - target:
