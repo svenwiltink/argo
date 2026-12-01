@@ -31,6 +31,41 @@ spec:
   # key, the UI shows k8x0t/k8x0s instead of kubernetes/k8x0s
   kubernetes_config:
     cluster_name: k8x0t
+  # one-click cluster filters in the graph toolbar: the find/hide
+  # presets (kiali re-renders its config from the CR; the built-in
+  # presets are re-declared so they survive)
+  kiali_feature_flags:
+    ui_defaults:
+      graph:
+        find_options:
+          - auto_select: false
+            description: "Find: hub (k8x0t)"
+            expression: "cluster = k8x0t"
+          - auto_select: false
+            description: "Find: spokes (cluster != k8x0t)"
+            expression: "cluster != k8x0t"
+          - auto_select: false
+            description: "Find: slow edges (> 1s)"
+            expression: "rt > 1000"
+          - auto_select: false
+            description: "Find: unhealthy nodes"
+            expression: "! healthy"
+          - auto_select: false
+            description: "Find: unknown nodes"
+            expression: "name = unknown"
+        hide_options:
+          - auto_select: false
+            description: "Hide: hub (spokes only)"
+            expression: "cluster = k8x0t"
+          - auto_select: false
+            description: "Hide: spokes (hub only)"
+            expression: "cluster != k8x0t"
+          - auto_select: false
+            description: "Hide: healthy nodes"
+            expression: "healthy"
+          - auto_select: false
+            description: "Hide: unknown nodes"
+            expression: "name = unknown"
   auth:
     strategy: openid
     openid:
