@@ -30,11 +30,14 @@ are `crds`/`base`/`charts`/`plain` (same semantics), plus the
 
 `spokes/resourceset.yaml` is the whole wiring: `spec.inputs` carries
 ONE ENTRY PER SPOKE (the fleet list), and per input the template
-renders SIX objects — the hub Namespace (a plain object — no
+renders SEVEN objects — the hub Namespace (a plain object — no
 chicken-and-egg), the `identity` KS (flux-system; decrypts the
-credential into the namespace), and the four layer KSs. The template
-carries ONLY per-input values (namespaces, targetNamespace, the istio
-clusterName JSON-patches, the charts injection).
+credential into the namespace), the `kiali-remote` KS (sourcing the
+AG-composed reader-RBAC artifact — the gitless consumer, reconciling
+per spoke only when the RBAC content digest changes), and the four
+layer KSs. The template carries ONLY per-input values (namespaces,
+targetNamespace, the istio clusterName JSON-patches, the charts
+injection).
 
 Onboarding = the spoke's dir under `spokes/clusters/<name>/` + one
 line in the list; decommission = the reverse — the RS garbage-collects
@@ -79,6 +82,8 @@ fluxcd-v3/
 │   │                           objects (kiali, flux-web, relay)
 │   └── kustomization.yaml      the root build: the layer CRs
 └── spokes/
+    ├── artifact-generator.yaml   the source-watcher composes the kiali
+    │                            reader RBAC into ONE ExternalArtifact
     ├── resourceset.yaml         ★ THE wiring: the fleet list + the template
     ├── platform/               the shared spoke-side platform build
     │                           (namespaces + vendored CRDs + the

@@ -461,9 +461,10 @@ no wiring content.
      plain → pre-install ns/CRD files → `plain`).
 2. `make check` (renders every build + the RS per spoke dir),
    commit the EXPLICIT paths, push. The chain (§13) discovers the
-   dir; the ResourceSet renders SIX objects per spoke: the hub
+   dir; the ResourceSet renders SEVEN objects per spoke: the hub
    Namespace + the `identity` KS (flux-system — decrypts the
-   kubeconfig secret into the namespace) + the platform pair
+   kubeconfig secret into the namespace) + the `kiali-remote` KS
+   (artifact-sourced, prune: false) + the platform pair
    `platform`/`base` (prune: false) + the add-on pair
    `charts`/`plain` (prune: true).
 
@@ -567,10 +568,15 @@ disjoint (no shared CA, no east-west, no cross-cluster routing);
 only API reads + telemetry cross the boundary. Three pieces, all
 riding the four-level model:
 
-- **Reader RBAC** (spoke-side, the profile's `plain` via
-  `components/kiali-remote`): the vendored kiali-server-chart
-  view-only SA + ClusterRole + binding — every standard spoke
-  accepts the hub Kiali's read-only API access.
+- **Reader RBAC** (spoke-side): the vendored kiali-server-chart
+  view-only SA + ClusterRole + binding (`components/kiali-remote`)
+  — every standard spoke accepts the hub Kiali's read-only API
+  access. DELIVERY: the source-watcher composes the component into
+  ONE ExternalArtifact (spokes/artifact-generator.yaml) and the
+  RS-rendered `kiali-remote` KS on every spoke sources the artifact
+  directly (sourceRef: kind ExternalArtifact — the gitless
+  consumer): the RBAC reconciles per spoke only when its content
+  digest changes.
 - **The kubeconfig** (hub-side, `plain/kiali/`): the
   `kiali-multi-cluster-secret` (sops'd), stringData keyed by the
   cluster name, TokenRequest-minted 365d exactly like the spoke
@@ -638,6 +644,15 @@ new KSs SSA-adopt the live add-ons. The RS also re-creates the hub
 Namespace + the credential secret in the same re-render (a brief
 credential gap, self-healed in seconds — the spoke's workloads
 never notice).
+
+### The generator ledger
+
+The AG returns (2026-12-01, same day) for the COMPOSITION use —
+a different job than the retired input discovery: it composes the
+kiali reader RBAC into ONE ExternalArtifact consumed directly by
+the RS-rendered kiali-remote KSs (sourceRef: kind ExternalArtifact,
+live-proven on a kubeConfig'd spoke KS). The input-discovery
+verdict below stands unchanged.
 
 ### The generator experiment (REMOVED 2026-12-01, by call)
 
