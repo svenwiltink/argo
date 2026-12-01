@@ -63,6 +63,17 @@ spec:
   # address, never the *direct* peer — forged PP headers still carry
   # the attacker's own socket IP.
   infrastructure:
+    # fleet-uniform via the Gateway object: istiod's auto-deployment
+    # hardcodes istio.io/dataplane-mode: none on the gateway pod (kept
+    # OUT of ambient capture by default). The infrastructure labels are
+    # copied onto the generated Deployment — this overrides the
+    # default so the gateway joins the ambient data plane: its
+    # outbound to ambient backends goes HBONE through ztunnel (the L4
+    # gateway->backend legs in the telemetry), and kiali's
+    # ambient-gateway handling engages (kiali #7937: without an
+    # IsAmbient gateway the graph shows no gateway->service edges).
+    labels:
+      istio.io/dataplane-mode: ambient
     parametersRef:
       group: ""
       kind: ConfigMap
