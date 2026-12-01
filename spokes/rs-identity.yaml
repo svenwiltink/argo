@@ -21,13 +21,17 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: spoke-wiring
-  inputs:
-    # THE FLEET LIST — one entry per spoke, IDENTICAL in every RS
-    # (rs-identity/rs-platform/rs-addons; make check fails on any
-    # divergence or a tree mismatch). Onboarding = the dir under
-    # spokes/clusters/ + the line in each RS; decommissioning = the
-    # reverse — each RS GCs exactly that input's slice.
-    - name: k8x0s
+  # THE FLEET LIST — collected from the per-spoke REGISTRATION
+  # files (spokes/clusters/<name>/input.yaml, applied hub-side by
+  # the identity KS; prune: true — removing a spoke dir prunes its
+  # provider and the input drops): the selector is IDENTICAL in
+  # every RS (the gate's cross-RS wall); these files NEVER change
+  # for fleet membership. Onboarding = the spoke dir + its
+  # input.yaml; decommission = rm the dir — each RS GCs its slice.
+  inputsFrom:
+    - selector:
+        matchLabels:
+          app.kubernetes.io/part-of: spoke-wiring
   resources:
     - apiVersion: v1
       kind: Namespace

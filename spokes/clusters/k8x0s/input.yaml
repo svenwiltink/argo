@@ -1,0 +1,17 @@
+# k8x0s's REGISTRATION — the spoke's entry in the fleet. The three
+# RSs collect every provider labeled app.kubernetes.io/part-of:
+# spoke-wiring (this file, applied hub-side by the identity KS —
+# prune: true, so removing the dir prunes the provider and the
+# input drops: the RS files NEVER change for fleet membership, and
+# decommissioning is fully git-native).
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: k8x0s
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: spoke-wiring
+spec:
+  type: Static
+  defaultValues:
+    name: k8x0s

@@ -38,27 +38,38 @@ def main() -> int:
         print("RS-RENDER FAILED: no ResourceSet files found under spokes/rs-*.yaml")
         return 1
 
-    # THE DRIFT WALL: identical inputs everywhere + matching the tree
+    # THE DRIFT WALL: the fleet list lives in the per-spoke
+    # REGISTRATION files (spokes/clusters/<name>/input.yaml, type
+    # Static); the RSs collect them by an IDENTICAL label selector
+    # (the cross-RS wall); a spoke dir without input.yaml never
+    # wires; a registration without its dir fails here
+    import json as _json
     dirs = {d.rstrip("/").split("/")[-1] for d in glob.glob("spokes/clusters/*/")}
-    lists = {}
+    listed = {}
+    for f in sorted(glob.glob("spokes/clusters/*/input.yaml")):
+        name = f.split("/")[-2]
+        doc = load(f)
+        vals = doc.get("spec", {}).get("defaultValues", {})
+        if vals.get("name") != name:
+            print(f"RS-RENDER FAILED: {f} defaultValues.name != its dir name")
+            return 1
+        listed[name] = f
+    for n in sorted(dirs - set(listed)):
+        print(f"RS-RENDER FAILED: spokes/clusters/{n}/ has no input.yaml — it will never wire")
+        return 1
+    selectors = set()
     for f in files:
         doc = load(f)
-        names = [i["name"] for i in doc["spec"].get("inputs", [])]
-        lists[f] = names
-        if not names:
-            print(f"RS-RENDER FAILED: {f} has an empty inputs list")
+        ifrom = doc["spec"].get("inputsFrom")
+        if not ifrom:
+            print(f"RS-RENDER FAILED: {f} carries no inputsFrom selector")
             return 1
-    first = lists[files[0]]
-    for f, names in lists.items():
-        if names != first:
-            print(f"RS-RENDER FAILED: {f} inputs {names} != {files[0]} inputs {first}")
-            return 1
-    listed = set(first)
-    for n in sorted(dirs - listed):
-        print(f"RS-RENDER FAILED: spokes/clusters/{n}/ exists but is NOT in the RS inputs list")
+        selectors.add(_json.dumps(ifrom, sort_keys=True))
+    if len(selectors) != 1:
+        print("RS-RENDER FAILED: the RSs' inputsFrom selectors differ")
         return 1
-    for n in sorted(listed - dirs):
-        print(f"RS-RENDER FAILED: RS input {n} has no spokes/clusters/{n}/ dir")
+    if not listed:
+        print("RS-RENDER FAILED: no registration files under spokes/clusters/*/input.yaml")
         return 1
 
     # the per-RS render + the object walls
@@ -68,7 +79,7 @@ def main() -> int:
         doc = load(f)
         resources = doc["spec"]["resources"]
         tmpl_count = len(resources)
-        for inp in [{"name": n} for n in first]:
+        for inp in [{"name": n} for n in sorted(listed)]:
             rendered = []
             for res in resources:
                 text = json.dumps(res)

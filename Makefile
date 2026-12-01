@@ -80,7 +80,8 @@ crds-refresh: ## re-vendor the gateway-api CRDs at GATEWAY_API_VERSION
 #    CRDs — the dry-run aborts);
 #  * a HUB-SIDE spoke build (every spoke's charts opt-in) can never
 #    contain Namespace kinds (they would co-manage the hub's own) and
-#    is otherwise KIND-ALLOWLISTED (helm + valuesFrom config only).
+#    is otherwise KIND-ALLOWLISTED (helm + valuesFrom config + the
+#    per-spoke ResourceSetInputProvider registration).
 .PHONY: spoke-class-check
 spoke-class-check: ## the walls: no helm kinds spoke-targeted; the hub-side charts builds are kind-allowlisted
 	@fail=0; \
@@ -97,7 +98,7 @@ spoke-class-check: ## the walls: no helm kinds spoke-targeted; the hub-side char
 	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: Namespace kinds in the hub-side build $$d (the same-object wall):"; echo "$$out"; fail=1; fi; \
 	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
 	    | yq eval-all '.kind' 2>/dev/null | grep -vxF -e '---' -e 'null' | sort -u \
-	    | grep -vxF -e HelmRelease -e HelmRepository -e ConfigMap -e Secret); \
+	    | grep -vxF -e HelmRelease -e HelmRepository -e ConfigMap -e Secret -e ResourceSetInputProvider); \
 	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: kinds outside the allowlist in $$d (anything else lands on the HUB):"; echo "$$out"; fail=1; fi; \
 	done; \
 	exit $$fail
