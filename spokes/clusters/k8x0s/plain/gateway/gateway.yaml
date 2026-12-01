@@ -1,0 +1,63 @@
+# The SPOKE copy of the public gateway profile (the hub twin:
+# hub/plain/gateway/public — the live-proven shape since v3; this is
+# its per-spoke port, k8x0s being the first spoke with an ingress).
+# istiod provisions the gateway deployment + Service from this
+# resource; the app ALLOWs and app ListenerSets attach to it.
+#
+# No TLS here: hostnames, certs and listener config live with the
+# APPS. The API demands >=1 listener, so this carries a cert-less,
+# HOSTNAME-LESS :80 placeholder — the cert-manager ACME HTTP-01
+# solver attaches its challenge routes to it (a hostname-scoped
+# listener would reject them and no Let's Encrypt challenge would
+# complete). Nothing else routes there: the :80 redirect
+# (redirect.yaml) covers everything the solver does not win by
+# route precedence, and direct node access is still blocked by
+# the filter-loadbalancer DENY (policies.yaml).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: istio-public
+  namespace: istio-ingress
+  annotations:
+    # TransIP HA-IP speaks PROXY protocol to the backend; istiod
+    # propagates Gateway annotations onto the generated Service
+    # (the transip-loadbalancer-* pair reaches the LB) and the
+    # gateway pods. NOTE (documented as-is, per the hub twin): on
+    # this istio build the proxyProtocol listener flag renders
+    # INERT — the effective source the DENY evaluates is the raw
+    # TCP peer (the LB's SNAT pool address), never a
+    # proxy-protocol-restored client IP.
+    service.beta.kubernetes.io/transip-loadbalancer-protocol: "proxy"
+    service.beta.kubernetes.io/transip-loadbalancer-zone: public
+    proxy.istio.io/config: '{"gatewayTopology" : { "proxyProtocol": {} }}'
+spec:
+  gatewayClassName: istio
+  # externalTrafficPolicy: Local comes via the parametersRef ConfigMap
+  # overlay (gateway-config.yaml, same dir) — istio 1.30 has no
+  # annotation for it (istio#46996), so the Service SMP overlay is
+  # the supported path. Local = no kube-proxy SNAT: the socket peer
+  # at envoy stays the TransIP LB IP, so filter-loadbalancer
+  # (directRemoteIp in the LB SNAT pool) can tell LB traffic from
+  # direct node contact.
+  infrastructure:
+    # The gateway stays OUT of ambient capture (istiod's default,
+    # none — the #7937 lesson, live-proven on the hub 2026-12-01):
+    # a CAPTURED gateway cannot reach CAPTURED backends ("no
+    # healthy upstream" on every mesh-enrolled app). The standard
+    # north-south path — plain envoy outbound to the target's
+    # captured inbound — keeps the app in the mesh with app-side
+    # L4 telemetry. Do NOT add an ambient infrastructure label.
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: public-gateway-config
+  allowedListeners:
+    namespaces:
+      from: All
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+    allowedRoutes:
+      namespaces:
+        from: All
