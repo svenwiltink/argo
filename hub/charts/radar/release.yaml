@@ -127,10 +127,12 @@ spec:
         verticalPodAutoscaler: false
         volcano: false
         volumeSnapshots: true
-        # the vm operator's OWN group (this hub has NO monitoring.coreos.com
-        # CRDs — the vm-operator renders its own; listed manually)
-        additionalCrdGroups:
-          - operator.victoriametrics.com
+      # the vm operator's OWN group (this hub has NO monitoring.coreos.com
+      # CRDs — the vm-operator renders its own): the array lives at the RBAC
+      # level (crdGroups' children are boolean toggles only — the schema
+      # rejection that taught us: 'got array, want boolean')
+      additionalCrdGroups:
+        - operator.victoriametrics.com
     # THE COMPONENTS the hub can support: the traffic (the vm single is
     # prometheus-compatible — kiali's proven URL), the event timeline on
     # sqlite (a PVC survives restarts), the MCP server + its OIDC door
@@ -153,6 +155,15 @@ spec:
     helm:
       ociSources:
         - oci://ghcr.io/stefanprodan/charts
+    # THE SPOKE VIEW: radar's OSS multi-cluster — the --kubeconfig-dir with
+    # one reader kubeconfig per spoke (the same read-only reader as kiali's,
+    # the fresh 12-01 mint). The hub stays the in-cluster home context.
+    extraArgs:
+      - --kubeconfig-dir=/kubeconfigs
+    extraVolumes:
+      - name: kubeconfigs
+        secret:
+          secretName: radar-kubeconfigs
     resources:
       requests:
         cpu: 25m
