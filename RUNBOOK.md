@@ -437,13 +437,14 @@ namespaces, helm releases and CRs — never a flux object.
 ### Git (the whole bootstrap — nothing to run on the spoke)
 
 1. Copy `clusters/k8x0t/spokes/k8x0s/` →
-   `clusters/k8x0t/spokes/<name>/` and set the per-spoke values: the
-   Namespace name; the four KS CRs' namespace + the base/charts KSs'
-   `targetNamespace`; the kubeconfig Secret's namespace. The KS
-   paths POINT AT THE SHARED PROFILE (`../_profile/*`) — a standard
-   spoke writes NO content. The Secret name stays
-   `spoke-kubeconfig` (fixed; the per-spoke namespace
-   disambiguates). List the dir in
+   `clusters/k8x0t/spokes/<name>/` (TWO files: the hub Namespace +
+   the sops'd kubeconfig) and add `- name: <name>` to the shared
+   ResourceSet's `spec.inputs`
+   (`clusters/k8x0t/spokes/resourceset.yaml`). The four layer KSs
+   are RENDERED from the ResourceSet template (the `<< inputs.name >>`
+   interpolations carry the namespace, targetNamespace, the cluster
+   telemetry stamp and the istio clusterName patches) — a standard
+   spoke writes NO wiring content. List the dir in
    `clusters/k8x0t/spokes/kustomization.yaml`.
 2. A spoke that needs DIFFERENT content does not fork the profile:
    create thin per-spoke build dirs that include the profile and
@@ -492,6 +493,14 @@ namespaces, helm releases and CRs — never a flux object.
   Dropping an ADD-ON from the profile's charts/plain builds DOES
   remove it from every standard spoke (prune: true) — that is the
   intended git-managed behavior.
+- Decommissioning a spoke = REMOVE ITS INPUTS ENTRY from the
+  ResourceSet: the operator garbage-collects exactly that input's
+  rendered KSs (live-proven with a probe: the removed input's
+  objects go, the others survive); the prune:false KS deletions
+  leave the spoke's own objects in place — then clean the hub
+  namespace (the ns + kubeconfig secret files) and the spoke itself.
+  NEVER delete the `spokes` ResourceSet object itself — that deletes
+  EVERY spoke's wiring at once (the same GC, fleet-wide).
 - Rotating the kubeconfig = sops the new one over the same
   `kubeconfig.enc.yaml`, push — the spokes layer re-applies the
   secret and the controllers pick it up on their next reconcile.

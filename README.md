@@ -37,7 +37,7 @@ each — the SAME four levels on the hub and in the spoke profile:
 | `base` | `clusters/<name>/base.yaml` | `clusters/<name>/base` | **`false`** | — | the platform HELM (mesh, cert-manager): the repository/release picks, installs only — the cold-boot rule |
 | `charts` | `clusters/<name>/charts.yaml` | `clusters/<name>/charts` | **`true`** | `sops-age` | the ADD-ON HELM: the opt-in charts (vm-operator, kiali-operator on the hub) — git is the source of truth |
 | `plain` | `clusters/<name>/plain.yaml` | `clusters/<name>/plain` | **`true`** | `sops-age` | the ADD-ON PLAIN objects: everything whose kind an installed chart serves (the gateway profile, issuers, the VM stack, the app objects + their `.enc.yaml`) |
-| `spokes` (hub only) | `clusters/k8x0t/spokes.yaml` | `clusters/k8x0t/spokes` | **`false`** | `sops-age` | the hub-spoke wiring: per-spoke hub namespace + sops'd kubeconfig + the spoke's four layer KSs |
+| `spokes` (hub only) | `clusters/k8x0t/spokes.yaml` | `clusters/k8x0t/spokes` | **`false`** | `sops-age` | the hub-spoke wiring: the ResourceSet (the shared KS template) + per-spoke hub namespace + sops'd kubeconfig |
 
 - **The platform pair (`crds`, `base`) is prune-protected on
   purpose**: a root-KS event (deletion, a bad transition, a
@@ -93,12 +93,14 @@ hub-spoke shape (upstream: `fluxcd/flux2-hub-spoke-example`):
   source of truth for a spoke's add-ons. Either way a DELETED KS
   leaves its objects in place (flux prunes on reconcile, not on KS
   deletion); decommissioning is a manual procedure (RUNBOOK §10).
-- Adding a spoke = create the cluster, sops its kubeconfig into the
-  wiring (the hub ns, the sops'd kubeconfig, the assembly, four KS
-  CRs pointing at the shared profile), push. ZERO imperative steps
-  on the spoke itself. A spoke needing different content gets thin
-  per-spoke builds that include the profile and override (RUNBOOK
-  §10).
+- Adding a spoke = create the cluster, sops its kubeconfig, add a
+  2-file dir (the hub ns + the kubeconfig) and one inputs entry to
+  the shared ResourceSet, push. ZERO imperative steps on the spoke
+  itself; a wiring-shape change is ONE template edit (was: N file
+  copies). A spoke needing different content gets thin per-spoke
+  builds that include the profile and override (RUNBOOK §10).
+  `make rs-render-check` substitutes the inputs offline and asserts
+  object count + explicit ns — the gate keeps the walls.
 - Alternatives ruled out empirically (RUNBOOK §9): a per-spoke
   FluxInstance (the operator watches only its RUNTIME_NAMESPACE),
   and a second operator (its instance finalizer deletes the
@@ -174,9 +176,13 @@ fluxcd-v2/
             │   │                (hub-side; pruned)
             │   └── plain/      the add-on plain objects (kubeConfig'd;
             │                    pruned)
-            └── k8x0s/          one spoke = 7 wiring files (the hub ns,
-                                the sops'd kubeconfig (spoke-kubeconfig),
-                                the assembly, 4 KS CRs → ../_profile/*)
+            ├── resourceset.yaml ★ THE WIRING TEMPLATE — ONE ResourceSet
+            │                    renders the four layer KSs for every
+            │                    spoke (<< inputs.name >>; the flux-operator
+            │                    reconciles it — no extra controller)
+            └── k8x0s/          one spoke = 2 files (the hub ns + the
+                                sops'd kubeconfig) + one inputs entry in
+                                the ResourceSet
 ```
 
 ## Component catalog
