@@ -73,6 +73,13 @@ spec:
       client_id: cluster-k8x0t-kiali
       username_claim: preferred_username
       disable_rbac: true
+      # the Kiali session TTL, seconds. The operator's default is 300
+      # (5 minutes) — a re-auth prompt every 5 minutes. 24h: Kiali
+      # refreshes the keycloak tokens behind the session while it is
+      # used; an IDLE logout before that is the keycloak realm's own
+      # SSO Session Idle (an EXTERNAL knob — realm k8xq5 on
+      # keycloak.banaan.svenwiltink.nl), not this one.
+      authentication_timeout: 86400
   deployment:
     resources:
       requests:
