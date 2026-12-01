@@ -32,10 +32,10 @@ are `crds`/`base`/`charts`/`plain` (same semantics), plus the
 ONE ENTRY PER SPOKE (the fleet list), and per input the template
 renders SEVEN objects — the hub Namespace (a plain object — no
 chicken-and-egg), the `identity` KS (flux-system; decrypts the
-credential into the namespace), the `kiali-remote` KS (sourcing the
-AG-composed reader-RBAC artifact — the gitless consumer, reconciling
-per spoke only when the RBAC content digest changes), and the four
-layer KSs. The template carries ONLY per-input values (namespaces,
+credential into the namespace), the `kiali-remote` HelmRelease (the
+UPSTREAM kiali-server chart, fetched from kiali's own helm repo and
+rendered with the reader-only flags — NO vendored RBAC anywhere),
+and the four layer KSs. The template carries ONLY per-input values (namespaces,
 targetNamespace, the istio clusterName JSON-patches, the charts
 injection).
 
@@ -72,9 +72,9 @@ fluxcd-v3/
 │                              # build the hub includes and every spoke's
 │                              # base KS points at (namespaces UNPICKED
 │                              # beside the charts)
-├── components/                 the SPOKE-SHARED library only (vm-
-│                               operator, kiali-remote, ztunnel-
-│                               relay); hub-only content lives in hub/
+├── components/                 the SPOKE-SHARED library — ztunnel-
+│                               relay ONLY (vm-operator lives in base/,
+│                               the kiali reader in the upstream chart)
 │                               BY FILE (helm → hub-side levels;
 │                               plain → spoke-side levels)
 ├── hub/                        the HUB cluster (the FI syncs ./hub)
@@ -82,8 +82,7 @@ fluxcd-v3/
 │   │                           objects (kiali, flux-web, relay)
 │   └── kustomization.yaml      the root build: the layer CRs
 └── spokes/
-    ├── artifact-generator.yaml   the source-watcher composes the kiali
-    │                            reader RBAC into ONE ExternalArtifact
+    ├── kiali-repository.yaml     the upstream kiali helm repo (the fetch)
     ├── resourceset.yaml         ★ THE wiring: the fleet list + the template
     ├── platform/               the shared spoke-side platform build
     │                           (namespaces + vendored CRDs + the
@@ -112,9 +111,10 @@ the spoke `platform` build.
 under `hub/plain/gateway/` — `public` wired, `private` revived but
 unwired — plus vm-stack, kiali-operator's helm, flux-web folded
 into its app dir, acme-solver, the LE issuer). `components/` keeps
-only the spoke-shared library: vm-operator, kiali-remote (the
-reader RBAC), ztunnel-relay. Podinfo — k8x0s-only — lives in the
-spoke's own dirs. A cluster's layer builds include exactly what it
+only ztunnel-relay (the spoke telemetry). The kiali reader ships as
+THE UPSTREAM CHART (an RS-rendered HelmRelease per spoke pulls
+kiali-server from kiali's own helm repo — no vendored RBAC). Podinfo
+— k8x0s-only — lives in the spoke's own dirs. A cluster's layer builds include exactly what it
 runs.
 
 **Fleet observability** (RUNBOOK §12): the hub Kiali observes every

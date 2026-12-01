@@ -1,0 +1,13 @@
+# THE KIALI HELM REPO — the upstream source of the reader RBAC
+# (kiali-server; NO vendored RBAC in this fleet): every spoke's
+# RS-rendered kiali-remote HelmRelease pulls the chart from here and
+# renders ONLY the remote-cluster reader (the flags kiali's own
+# kiali-prepare-remote-cluster.sh passes to helm template).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kiali
+  namespace: flux-system
+spec:
+  url: https://kiali.org/helm-charts
+  interval: 1h

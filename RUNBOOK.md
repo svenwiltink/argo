@@ -463,9 +463,9 @@ no wiring content.
    commit the EXPLICIT paths, push. The chain (§13) discovers the
    dir; the ResourceSet renders SEVEN objects per spoke: the hub
    Namespace + the `identity` KS (flux-system — decrypts the
-   kubeconfig secret into the namespace) + the `kiali-remote` KS
-   (artifact-sourced, prune: false) + the platform pair
-   `platform`/`base` (prune: false) + the add-on pair
+   kubeconfig secret into the namespace) + the `kiali-remote`
+   HelmRelease (the upstream kiali-server chart, reader-only) + the
+   platform pair `platform`/`base` (prune: false) + the add-on pair
    `charts`/`plain` (prune: true).
 
 ### Convergence + verification
@@ -571,12 +571,14 @@ riding the four-level model:
 - **Reader RBAC** (spoke-side): the vendored kiali-server-chart
   view-only SA + ClusterRole + binding (`components/kiali-remote`)
   — every standard spoke accepts the hub Kiali's read-only API
-  access. DELIVERY: the source-watcher composes the component into
-  ONE ExternalArtifact (spokes/artifact-generator.yaml) and the
-  RS-rendered `kiali-remote` KS on every spoke sources the artifact
-  directly (sourceRef: kind ExternalArtifact — the gitless
-  consumer): the RBAC reconciles per spoke only when its content
-  digest changes.
+  access. DELIVERY: NO vendored RBAC — the RS renders a
+  `kiali-remote` HelmRelease per spoke pulling the kiali-server
+  chart from kiali's own helm repo (spokes/kiali-repository.yaml),
+  rendered with exactly the flags kiali's
+  kiali-prepare-remote-cluster.sh passes to helm template
+  (deployment.remote_cluster_resources_only etc.). The chart's
+  object names (the kiali SA, the kiali-viewer role) match the
+  live reader — the install SSA-adopts it.
 - **The kubeconfig** (hub-side, `plain/kiali/`): the
   `kiali-multi-cluster-secret` (sops'd), stringData keyed by the
   cluster name, TokenRequest-minted 365d exactly like the spoke
@@ -647,12 +649,16 @@ never notice).
 
 ### The generator ledger
 
-The AG returns (2026-12-01, same day) for the COMPOSITION use —
-a different job than the retired input discovery: it composes the
-kiali reader RBAC into ONE ExternalArtifact consumed directly by
-the RS-rendered kiali-remote KSs (sourceRef: kind ExternalArtifact,
-live-proven on a kubeConfig'd spoke KS). The input-discovery
-verdict below stands unchanged.
+The AG ran twice, retired twice (2026-12-01): the input-discovery
+use (below) and a composition use for the kiali reader. The
+composition died on a probed fact: our helm-controller 2.10.x has
+NO artifact-chart consumption (spec.chart.artifact and
+spec.sourceRef are unknown fields — a newer-flux shape), and an
+unrendered chart in an artifact is useless to a Kustomization.
+THE FINAL SHAPE: no generator at all — the kiali reader ships as
+THE UPSTREAM HELM CHART (an RS-rendered HelmRelease per spoke; the
+chart IS the artifact, the fleet's own helm machinery renders it).
+The source-watcher FI component came off with it.
 
 ### The generator experiment (REMOVED 2026-12-01, by call)
 

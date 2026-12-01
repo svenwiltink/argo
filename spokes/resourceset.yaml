@@ -152,25 +152,41 @@ spec:
                 path: /spec/values/multiCluster
                 value:
                   clusterName: << inputs.name >>
-    # ---- the kiali reader (artifact-sourced, prune: false) ----
-    - apiVersion: kustomize.toolkit.fluxcd.io/v1
-      kind: Kustomization
+    # ---- the kiali reader: THE UPSTREAM CHART (no vendored RBAC —
+    # the chart IS the artifact, fetched from kiali's own helm repo
+    # and rendered with exactly the flags kiali's
+    # kiali-prepare-remote-cluster.sh passes to helm template: the
+    # view-only SA + ClusterRole + binding, no server. The chart's
+    # object names (kiali SA, kiali-viewer role) match the live
+    # reader — the install SSA-adopts it, the hub's reader token
+    # survives. storageNamespace/targetNamespace: istio-system ON
+    # THE SPOKE (the load-bearing explicit pair) ----
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
       metadata:
         name: kiali-remote
         namespace: << inputs.name >>
       spec:
+        releaseName: kiali-remote
+        storageNamespace: istio-system
+        targetNamespace: istio-system
         interval: 10m
-        retryInterval: 1m
-        timeout: 5m
-        # the gitless consumer: the AG-composed reader-RBAC artifact
-        # (spokes/artifact-generator.yaml) — reconciles only when
-        # the RBAC content digest changes
-        sourceRef:
-          kind: ExternalArtifact
-          name: kiali-remote
-          namespace: flux-system
-        path: ./
-        prune: false
+        chart:
+          spec:
+            chart: kiali-server
+            version: 2.35.x
+            sourceRef:
+              kind: HelmRepository
+              name: kiali
+              namespace: flux-system
+        values:
+          deployment:
+            remote_cluster_resources_only: true
+            instance_name: kiali
+            cluster_wide_access: true
+            view_only_mode: true
+          auth:
+            strategy: anonymous
         kubeConfig:
           secretRef:
             name: spoke-kubeconfig
