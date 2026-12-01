@@ -22,3 +22,23 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+  patches:
+    # the hub's half of the fleet telemetry stamp: every series
+    # carries cluster=k8x0t (the spoke's plain-ks stamps cluster=<spoke>
+    # the same way). Kiali's graph dimensions nodes by the cluster
+    # label — an unlabeled home cluster cannot be attributed/filtered
+    # (RUNBOOK §12).
+    - target:
+        group: operator.victoriametrics.com
+        kind: VMAgent
+        name: internalmetrics
+        namespace: victoriametrics
+      patch: |-
+        apiVersion: operator.victoriametrics.com/v1beta1
+        kind: VMAgent
+        metadata:
+          name: internalmetrics
+          namespace: victoriametrics
+        spec:
+          externalLabels:
+            cluster: k8x0t
