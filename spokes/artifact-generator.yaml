@@ -16,9 +16,14 @@ spec:
       name: flux-system
   pathPattern: "@fleet/spokes/clusters/{name}"
   artifacts:
+    # the artifact is a FINGERPRINT, not a copy: nothing consumes its
+    # content (the KSs read the repo by path; the RS consumes only the
+    # labels) — one manifest per spoke tracks "this dir changed" (the
+    # content-addressed digest) WITHOUT duplicating the sops'd
+    # kubeconfig into the source-watcher's storage.
     - name: "{name}"
       copy:
-        - from: "@fleet/spokes/clusters/{name}/**"
+        - from: "@fleet/spokes/clusters/{name}/kustomization.yaml"
           to: "@artifact/"
   commonMetadata:
     labels:
