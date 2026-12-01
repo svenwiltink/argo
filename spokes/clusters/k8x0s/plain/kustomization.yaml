@@ -9,6 +9,7 @@ resources:
   - ../../../../components/podinfo/namespace.yaml
   - ../../../../components/selfsigned-ca
   - ../../../../components/vm-stack
+  - podinfo
 patches:
   # the telemetry relay: the vmagent dual-writes to the hub vmsingle
   # (the relay LB) with every series stamped cluster=k8x0s

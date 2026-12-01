@@ -8,3 +8,4 @@ kind: Kustomization
 resources:
   - ../../../../components/podinfo/repository.yaml
   - ../../../../components/podinfo/release.yaml
+  - podinfo
