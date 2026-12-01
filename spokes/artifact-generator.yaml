@@ -23,3 +23,5 @@ spec:
   commonMetadata:
     labels:
       fleet.transip.dev/spoke: "true"
+
+# stability probe 1796147871
