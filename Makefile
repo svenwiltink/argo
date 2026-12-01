@@ -19,7 +19,7 @@ KEY := .keys/flux.agekey
 # Every kustomization dir in the tree. Cluster roots render the whole
 # assembly; component/base/cluster-subdirs render standalone — nothing
 # skips the sweep.
-KS_DIRS := $(shell find base components clusters -name kustomization.yaml -exec dirname {} \; 2>/dev/null | sort -u)
+KS_DIRS := $(shell find base components hub spokes -name kustomization.yaml -exec dirname {} \; 2>/dev/null | sort -u)
 ENC_FILES := $(shell find base components clusters -name '*.enc.yaml' -not -name '.*' 2>/dev/null)
 
 # Kinds that legitimately render WITHOUT a namespace (cluster-scoped

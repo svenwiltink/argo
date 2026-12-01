@@ -6,7 +6,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../../components/vm-operator/repository.yaml
-  - ../../../components/vm-operator/release.yaml
-  - ../../../components/kiali-operator/repository.yaml
-  - ../../../components/kiali-operator/release.yaml
+  - ../../components/vm-operator/repository.yaml
+  - ../../components/vm-operator/release.yaml
+  - ../../components/kiali-operator/repository.yaml
+  - ../../components/kiali-operator/release.yaml
