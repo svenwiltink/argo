@@ -1,0 +1,14 @@
+# THE SPOKE-SIDE PLATFORM PREREQS — applied to every spoke by the
+# platform KS (rendered by the ResourceSet): the namespaces (the
+# platform helm creates its releases into them), the vendored
+# gateway-api CRDs, and the kiali remote-cluster reader (fleet
+# observability, RUNBOOK §12). Plain objects only — the RS's platform
+# helm installs everything else.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../base/mesh/istio/namespace.yaml
+  - ../../../../base/cert-manager/namespace.yaml
+  - ../../../../components/vm-operator/namespace.yaml
+  - ../../../../base/gateway-api-crds
+  - ../../../../components/kiali-remote

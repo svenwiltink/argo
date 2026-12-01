@@ -73,42 +73,39 @@ crds-refresh: ## re-vendor the gateway-api CRDs at GATEWAY_API_VERSION
 	@rm -f "$(CRDS_FILE).tmp"
 	@echo "vendored gateway-api $(GATEWAY_API_VERSION) -> $(CRDS_FILE)"
 
-# THE STRUCTURAL WALLS, as code: a spoke-targeted (kubeConfig'd)
-# profile build can never contain helm kinds (the spoke has no flux
-# CRDs — the dry-run aborts); the hub-side profile builds (base =
-# the platform, charts = the add-ons) can never contain Namespace
-# kinds (they would co-manage the hub's own platform namespaces)
-# and are otherwise KIND-ALLOWLISTED (helm + valuesFrom config
-# only — anything else lands on the HUB where the spoke can't use
-# it). Checked on the shared profile — the one place the spoke
-# platform is defined.
-SPOKE_PROFILE := clusters/k8x0t/spokes/_profile
-
+# THE STRUCTURAL WALLS, as code, for the flattened shape:
+#  * a SPOKE-TARGETED build (the platform prereqs + every spoke's
+#    plain opt-in) can never contain helm kinds (the spoke has no flux
+#    CRDs — the dry-run aborts);
+#  * a HUB-SIDE spoke build (every spoke's charts opt-in) can never
+#    contain Namespace kinds (they would co-manage the hub's own) and
+#    is otherwise KIND-ALLOWLISTED (helm + valuesFrom config only).
 .PHONY: spoke-class-check
-spoke-class-check: ## the walls: no helm kinds in spoke-targeted builds; the hub-side ones are kind-allowlisted
+spoke-class-check: ## the walls: no helm kinds spoke-targeted; the hub-side charts builds are kind-allowlisted
 	@fail=0; \
-	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/crds 2>/dev/null \
+	for d in spokes/platform spokes/*/plain; do \
+	  [ -f "$$d/kustomization.yaml" ] || continue; \
+	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
 	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository") | .kind + "/" + .metadata.name' 2>/dev/null); \
-	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm kinds in the crds profile (the dry-run wall):"; echo "$$out"; fail=1; fi; \
-	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/plain 2>/dev/null \
-	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository" or .kind == "Namespace") | .kind + "/" + .metadata.name' 2>/dev/null); \
-	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm/namespace kinds in the plain profile (the dry-run wall):"; echo "$$out"; fail=1; fi; \
-	  for lvl in base charts; do \
-	    out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/$$lvl 2>/dev/null \
-	      | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \
-	    if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: Namespace kinds in the $$lvl profile (the same-object wall):"; echo "$$out"; fail=1; fi; \
-	    out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/$$lvl 2>/dev/null \
-	      | yq eval-all '.kind' 2>/dev/null | grep -vxF -e '---' -e 'null' | sort -u \
-	      | grep -vxF -e HelmRelease -e HelmRepository -e ConfigMap -e Secret); \
-	    if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: kinds outside the $$lvl allowlist (helm + valuesFrom config only — anything else lands on the HUB where the spoke can't use it):"; echo "$$out"; fail=1; fi; \
-	  done; \
-	  exit $$fail
+	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm kinds in the spoke-targeted build $$d (the dry-run wall):"; echo "$$out"; fail=1; fi; \
+	done; \
+	for d in spokes/*/charts; do \
+	  [ -f "$$d/kustomization.yaml" ] || continue; \
+	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
+	    | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \
+	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: Namespace kinds in the hub-side build $$d (the same-object wall):"; echo "$$out"; fail=1; fi; \
+	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
+	    | yq eval-all '.kind' 2>/dev/null | grep -vxF -e '---' -e 'null' | sort -u \
+	    | grep -vxF -e HelmRelease -e HelmRepository -e ConfigMap -e Secret); \
+	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: kinds outside the allowlist in $$d (anything else lands on the HUB):"; echo "$$out"; fail=1; fi; \
+	done; \
+	exit $$fail
+
 # THE RESOURCESET RENDER CHECK: substitute the << inputs.* >> template
 # per input and run the SAME walls on the rendered wiring (object
 # count, explicit ns == the input name, no unresolved markers — a
 # missing input field fails HERE, offline, before the operator's hard
-# build error). Implemented in scripts/rs-render.py (shell quoting
-# through make proved too fragile for the multi-field loop).
+# build error). Implemented in scripts/rs-render.py.
 .PHONY: rs-render-check
 rs-render-check: ## the ResourceSet template: render per input + explicit-ns walls
 	@python3 scripts/rs-render.py

@@ -14,7 +14,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./clusters/k8x0t/charts
+  path: ./hub/charts
   prune: true
   decryption:
     provider: sops

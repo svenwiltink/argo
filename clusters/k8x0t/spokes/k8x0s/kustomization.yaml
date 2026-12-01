@@ -1,9 +1,0 @@
-# k8x0s's per-spoke files: identity (the hub ns) + credential (the
-# sops'd kubeconfig). The four layer KSs are RENDERED by the shared
-# ResourceSet (../resourceset.yaml) — the per-spoke KS boilerplate is
-# gone; a wiring-shape change is now one template edit.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - namespace.yaml
-  - kubeconfig.enc.yaml

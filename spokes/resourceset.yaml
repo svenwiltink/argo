@@ -1,0 +1,362 @@
+# THE OPINIONATED RESOURCESET — the fleet's definition of a cluster
+# in ONE template. Per inputs entry it renders:
+#   * THE PLATFORM HELM (hub-side objects, each with its OWN inline
+#     spec.kubeConfig — the hub's helm-controller installs them into
+#     the spoke; the clusterName values INLINE, no KS patches): istio
+#     (base/cni/istiod/ztunnel), cert-manager, vm-operator (+crds);
+#   * THE PLATFORM KS (kubeConfig'd -> ./spokes/platform: the
+#     namespaces + the vendored gateway-api CRDs + the kiali reader);
+#   * THE TWO OPT-IN LEVELS (charts + plain), pointing at the spoke's
+#     own builds in ./spokes/<name>/ — ALL a spoke carries on disk:
+#     identity + credential + its two opt-in dirs.
+# Probe-proven: a missing input key is a HARD build error surfaced in
+# the RS status; make rs-render-check renders every input offline.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: spokes
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "5m"
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: spoke-wiring
+  inputs:
+    - name: k8x0s
+  resources:
+    # ---- the platform helm repositories ----
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: HelmRepository
+      metadata:
+        name: istio
+        namespace: << inputs.name >>
+      spec:
+        interval: 1h
+        url: https://istio-release.storage.googleapis.com/charts
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: HelmRepository
+      metadata:
+        name: jetstack
+        namespace: << inputs.name >>
+      spec:
+        interval: 1h0m0s
+        provider: generic
+        url: https://charts.jetstack.io
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: HelmRepository
+      metadata:
+        name: vm
+        namespace: << inputs.name >>
+      spec:
+        interval: 1h0m0s
+        provider: generic
+        url: https://victoriametrics.github.io/helm-charts
+    # ---- the platform helm releases (kubeConfig inline on each) ----
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: istio-base
+        namespace: << inputs.name >>
+      spec:
+        releaseName: istio-base
+        storageNamespace: istio-system
+        targetNamespace: istio-system
+        chart:
+          spec:
+            chart: base
+            version: 1.30.x
+            sourceRef:
+              kind: HelmRepository
+              name: istio
+        interval: 15m
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: istio-cni
+        namespace: << inputs.name >>
+      spec:
+        releaseName: istio-cni
+        storageNamespace: istio-system
+        targetNamespace: istio-system
+        dependsOn:
+          - name: istio-base
+        chart:
+          spec:
+            chart: cni
+            version: 1.30.x
+            sourceRef:
+              kind: HelmRepository
+              name: istio
+        interval: 15m
+        values:
+          profile: ambient
+          resources:
+            requests:
+              cpu: 100m
+              memory: 100Mi
+            limits:
+              cpu: 500m
+              memory: 200Mi
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: istiod
+        namespace: << inputs.name >>
+      spec:
+        releaseName: istiod
+        storageNamespace: istio-system
+        targetNamespace: istio-system
+        dependsOn:
+          - name: istio-base
+        chart:
+          spec:
+            chart: istiod
+            version: 1.30.x
+            sourceRef:
+              kind: HelmRepository
+              name: istio
+        interval: 15m
+        values:
+          global:
+            multiCluster:
+              clusterName: << inputs.name >>
+          autoscaleEnabled: false
+          meshConfig:
+            extensionProviders:
+            - name: authservice-grpc
+              envoyExtAuthzGrpc:
+                service: authservice.authservice.svc.cluster.local
+                port: "10003"
+            defaultConfig:
+              proxyMetadata:
+                ISTIO_META_ENABLE_HBONE: "true"
+          pilot:
+            env:
+              ENABLE_NATIVE_SIDECARS: "true"
+              PILOT_ENABLE_AMBIENT: "true"
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                cpu: "1"
+                memory: 1024Mi
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: ztunnel
+        namespace: << inputs.name >>
+      spec:
+        releaseName: ztunnel
+        storageNamespace: istio-system
+        targetNamespace: istio-system
+        dependsOn:
+          - name: istiod
+          - name: istio-cni
+        chart:
+          spec:
+            chart: ztunnel
+            version: 1.30.x
+            sourceRef:
+              kind: HelmRepository
+              name: istio
+        interval: 15m
+        values:
+          multiCluster:
+            clusterName: << inputs.name >>
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: cert-manager
+        namespace: << inputs.name >>
+      spec:
+        releaseName: cert-manager
+        storageNamespace: cert-manager
+        targetNamespace: cert-manager
+        chart:
+          spec:
+            chart: cert-manager
+            sourceRef:
+              kind: HelmRepository
+              name: jetstack
+        interval: 60m
+        values:
+          crds:
+            enabled: true
+          config:
+            apiVersion: controller.config.cert-manager.io/v1alpha1
+            kind: ControllerConfiguration
+            enableGatewayAPI: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          webhook:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+          cainjector:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+          startupapicheck:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: vm-operator-crds
+        namespace: << inputs.name >>
+      spec:
+        releaseName: vm-operator-crds
+        storageNamespace: victoriametrics
+        targetNamespace: victoriametrics
+        chart:
+          spec:
+            chart: victoria-metrics-operator-crds
+            version: 0.15.2
+            sourceRef:
+              kind: HelmRepository
+              name: vm
+        interval: 1h
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: vm-operator
+        namespace: << inputs.name >>
+      spec:
+        releaseName: vm-operator
+        storageNamespace: victoriametrics
+        targetNamespace: victoriametrics
+        dependsOn:
+          - name: vm-operator-crds
+        chart:
+          spec:
+            chart: victoria-metrics-operator
+            version: 0.68.2
+            sourceRef:
+              kind: HelmRepository
+              name: vm
+        interval: 1h
+        values:
+          operator:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    # ---- the platform KS (the spoke-side prereqs) ----
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: platform
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/platform
+        prune: false
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    # ---- the two opt-in levels ----
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: charts
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/<< inputs.name >>/charts
+        prune: true
+        targetNamespace: << inputs.name >>
+        patches:
+          # every opted-in HelmRelease installs into the spoke — the
+          # injection is kind-targeted: it covers whatever the spoke
+          # opted into, automatically
+          - target:
+              kind: HelmRelease
+            patch: |
+              - op: add
+                path: /spec/kubeConfig
+                value:
+                  secretRef:
+                    name: spoke-kubeconfig
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: plain
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/<< inputs.name >>/plain
+        prune: true
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig

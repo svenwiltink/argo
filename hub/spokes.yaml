@@ -22,7 +22,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./clusters/k8x0t/spokes
+  path: ./spokes
   prune: false
   decryption:
     provider: sops

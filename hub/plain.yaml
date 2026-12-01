@@ -16,7 +16,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./clusters/k8x0t/plain
+  path: ./hub/plain
   prune: true
   decryption:
     provider: sops

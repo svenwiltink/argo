@@ -16,5 +16,5 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  path: ./clusters/k8x0t/crds
+  path: ./hub/crds
   prune: false

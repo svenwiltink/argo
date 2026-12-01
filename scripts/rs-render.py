@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 
-RS = "clusters/k8x0t/spokes/resourceset.yaml"
+RS = "spokes/resourceset.yaml"
 
 
 def main() -> int:
@@ -67,8 +67,7 @@ def main() -> int:
         else:
             print(
                 f"rs-render {inp['name']}: {tmpl_count} objects, ns ok, "
-                f"paths: crds={inp.get('crdsPath')} "
-                f"charts={inp.get('chartsPath')} plain={inp.get('plainPath')}"
+                f"no unresolved markers"
             )
     return fail
 
