@@ -5,7 +5,15 @@ updated successor of the experiment's newcluster.md. The git side:
 copy `clusters/k8x0t/` (the newest cluster) and sweep its tokens; the
 cluster side is below, in order.
 
-> **Keycloak is console-only for mutations.** No kcadm, no admin API
+> **Keycloak mutations: in-pod kcadm** (supersedes the console-only era,
+> 2026-12-01 — live-proven with radar's client). `KUBECONFIG=~/.kube/fluxtest-k8xq5`
+> (the keycloak cluster, ns `keycloak`); the admin creds live in the
+> operator secret `keycloak-initial-admin` (user `temp-admin`); the keycloak
+> image has NO `tar` — `kubectl cp` fails, feed JSON via `exec -i ... -f -`;
+> authenticate once with `--config /tmp/kc.config` (persists in the pod's tmpfs).
+> THE `groups` client scope is NOT in the realm's new-client defaults — add it
+> per client (`kcadm update clients/<id>/default-client-scopes/<groups-scope-id>`)
+> or the OIDC groups claim stays empty and every group-gated binding matches nothing.
 > writes in the bootstrap path — every client/redirect/scope change
 > is admin-console work.
 
