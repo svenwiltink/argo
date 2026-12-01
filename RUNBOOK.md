@@ -572,17 +572,23 @@ riding the four-level model:
   kubeconfigs — ROTATE the same way (§10-style) before it expires.
   The kiali operator auto-detects the secret (name + label) and
   restarts the server on change.
-- **The telemetry relay**: each spoke's vmagent DUAL-writes to the
-  hub relay LB (`plain/relay/` on the hub, source-ranged to the SNAT
-  pool), every series stamped `cluster=<name>` via
-  `spec.externalLabels` (the per-cluster plain-ks patch — the HUB
-  stamps itself the same way via clusters/k8x0t/plain.yaml; kiali's
-  graph attributes nodes by the telemetry cluster label, so EVERY
-  cluster must stamp: an unlabeled cluster cannot be boxed or
-  filtered in the graph's Display menu → Cluster Boxes, or via
-  find/hide `cluster = <name>` expressions). The hub vmsingle is
-  then Kiali's single fleet-wide metrics endpoint — the local store
-  stays filled (the spoke keeps working standalone).
+- **The telemetry relay**: each spoke's PLATFORM ztunnel relay
+  (`components/ztunnel-relay`, riding spokes/platform for every
+  standard spoke) scrapes ONLY the ambient L4 data plane (the
+  ztunnel pods' per-pod traffic stats) and remote-writes STRAIGHT
+  to the hub relay LB (`hub/plain/relay/`, source-ranged to the
+  SNAT pool) — every series stamped `cluster=<name>` by the RS's
+  platform-KS patch (the per-input `spec.externalLabels`; the HUB
+  stamps itself via its own vmagent). The hub vmsingle is then
+  Kiali's single fleet-wide metrics endpoint; spokes keep NO
+  local store (deliberate — a spoke relays only what the fleet
+  graph needs). NOTE the coverage change: only ztunnel (L4) series
+  come off a spoke now — its control-plane series (istiod health
+  etc.) stay local-only, so Kiali's spoke detail degrades to the
+  data-plane edges. The vm selector fields are standard
+  LabelSelectors (the operator's admission WEBHOOK rejects unknown
+  fields — live-proven with matchNames — the CRD is lax but the
+  webhook is the real schema).
 
 Live-proven (2026-12-01): kiali 2.35 discovered `k8x0s
 Accessible=true` + `k8x0t IsKialiHome=true`, health refreshing

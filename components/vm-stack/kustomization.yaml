@@ -1,5 +1,7 @@
 # VictoriaMetrics — the STACK: the operator CRs (VMSingle + VMAgent
-# + the VMPodScrapes). These kinds register only after
+# + the VMPodScrapes). The HUB runs this (its vmsingle is Kiali's
+# fleet-wide endpoint); SPOKES do NOT — they relay ztunnel-only via
+# components/ztunnel-relay (a platform component). These kinds register only after
 # components/vm-operator's helm releases run, so this component
 # must ride the layer AFTER the installs (it fail-retries until the
 # CRDs register, then converges) — never next to the operator

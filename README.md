@@ -77,7 +77,8 @@ fluxcd-v3/
     ├── resourceset.yaml         ★ THE wiring: the fleet list + the template
     ├── platform/               the shared spoke-side platform build
     │                           (namespaces + vendored CRDs + the
-    │                           kiali reader; kubeConfig'd)
+    │                           kiali reader + the ztunnel relay;
+    │                           kubeConfig'd)
     ├── base/                    the shared platform-HELM build (the
     │                           base/ file picks + the kubeConfig
     │                           injection; hub-side, prune: false)
@@ -107,9 +108,10 @@ layer builds include exactly what it runs.
 **Fleet observability** (RUNBOOK §12): the hub Kiali observes every
 spoke — disjoint meshes, zero coupling: the reader RBAC on each
 spoke, the sops'd `kiali-multi-cluster-secret` on the hub, and each
-spoke's vmagent dual-writing to the hub relay LB with
-`cluster=<spoke>` external labels — the hub vmsingle is Kiali's
-single fleet-wide endpoint.
+spoke's PLATFORM ztunnel relay (the only telemetry a spoke runs:
+the ambient L4 series, remote-written straight to the hub relay LB,
+`cluster=<spoke>` stamped by the RS) — the hub vmsingle is Kiali's
+single fleet-wide endpoint; spokes keep no local store.
 
 **Prerequisites (imperative, HUB only — RUNBOOK §1–4)**: the
 flux-operator helm release, the `flux-system-git-auth` secret, the
