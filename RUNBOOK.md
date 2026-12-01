@@ -609,12 +609,17 @@ Caveats (accepted):
 SPOKE. The list and `spokes/clusters/*/` must agree in BOTH
 directions (`make check`'s drift wall). Onboarding = the dir + one
 line; decommission = the reverse (the RS GCs exactly that input's
-objects — probe-proven). The input identity is the ENTRY'S MAP: a
-spoke rename or an input-source swap re-identifies the input → the
-RS GCs and re-renders that spoke → the prune:true KSs' deletion
-finalizers PRUNE their inventories (the add-ons churn once and
-self-heal from git; the platform pair is immune). The ZERO-CHURN
-recipe for such a swap (suspend-first, live-proven 2026-12-01):
+objects — probe-proven). The input identity is the id =
+`adler32("<namespace>/<name>")` — for a static entry the RS's ns +
+the input's name. Live-proven at the generator removal: the
+AG-era artifact (flux-system/k8x0s) and the static entry
+(flux-system/k8x0s) derived the SAME id, so the input-source swap
+GC'd NOTHING — zero churn, the KSs kept their ages. A spoke RENAME
+always re-identifies → the RS GCs and re-renders that spoke →
+the prune:true KSs' deletion finalizers PRUNE their inventories
+(the add-ons churn once and self-heal from git; the platform pair
+is immune). The ZERO-CHURN recipe for such a swap (suspend-first,
+live-proven 2026-12-01):
 SUSPEND the prune:true KSs (a suspended KS never reconciles, so a
 source revision bump cannot re-add the finalizer) → strip their
 finalizers → swap → the RS GC deletes them WITHOUT pruning → the

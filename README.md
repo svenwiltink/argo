@@ -41,9 +41,10 @@ line in the list; decommission = the reverse — the RS garbage-collects
 exactly that input's rendered wiring (probe-proven: the other spokes
 survive). `make check` FAILS if the list and the directory tree
 disagree in either direction (the drift wall). The input identity is
-the entry's map: a spoke rename or an input-source swap re-identifies
-it and churns the add-on layer once — follow the suspend-first recipe
-(RUNBOOK §13) to make even that zero-churn.
+`adler32("<rs-namespace>/<spoke>")` — stable through the generator
+removal (the swap of input source GC'd nothing; the KSs kept their
+ages), and only a spoke rename re-identifies it — one add-on churn
+cycle, avoidable with the suspend-first recipe (RUNBOOK §13).
 
 (A generator-driven variant — the `source-watcher` component scanning
 `spokes/clusters/` into labeled ExternalArtifacts feeding ONE fleet
