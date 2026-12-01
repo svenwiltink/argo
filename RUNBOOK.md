@@ -496,24 +496,26 @@ namespaces, helm releases and CRs — never a flux object.
   `kubeconfig.enc.yaml`, push — the spokes layer re-applies the
   secret and the controllers pick it up on their next reconcile.
 
-## 11. Cutover from v2 (the zero-churn path)
+## 11. Cutover from v2 — EXECUTED 2026-12-01
 
-v2 keeps running while v3 is built; the cutover is ONE object on
-the hub: re-point the FluxInstance's `spec.sync` (url + path) at
-the v3 remote. The generated root Kustomization re-syncs, the
-layers re-apply, SSA adopts every live object — zero churn (the
-path proven through four v2 restructures).
+The cutover turned out even simpler than planned: v3 force-pushed
+OVER v2's remote (same URL, same branch, same sync path) — the
+FluxInstance needed NO re-pointing at all. One `git push --force`
++ one source reconcile = the whole migration.
 
-- The spoke kubeconfig Secret is RE-NAMED in v3 (`spoke-kubeconfig`,
-  fixed): the new secret applies alongside the old one, and the KS
-  CRs switch their `kubeConfig.secretRef` in the same push — then
-  delete the old secret manually.
-- The hub's levels change shape: `apps` → `charts` + `plain`, and
-  `base` splits into `crds` + `base` (+ `charts`). The old `apps`
-  KS object is pruned by the root (it was prune: false — its
-  objects survive) and the new levels SSA-adopt them; watch one
-  interval, then freeze v2.
-- Same CR names + namespaces throughout: the new repo's objects
-  SSA-merge over the live ones. No orphans, no re-installs — watch
-  one full interval, then freeze v2 (archived, not deleted).
+- The root KS re-synced the new build: created `crds`/`charts`/
+  `plain`, pruned the old `apps` KS (it was prune: false — its
+  objects survived), SSA-updated `base` + `spokes`. Every level
+  True at 99bc459 within ONE poll.
+- Zero churn, verified: hub istiod created 2026-11-30T16:17:37Z,
+  spoke istiod 2026-12-01T12:32:19Z — untouched through the
+  migration; all hub-side HRs True, and the spoke's 7 flipped
+  `kubeConfig.secretRef` to the renamed secret with no reinstall.
+- Manual cleanup (the spokes layer is prune: false BY DESIGN — git
+  can never delete spoke wiring): deleted the orphaned
+  `k8x0s/components` KS (its path died with the v2 tree) and the
+  old `spoke-k8x0s-kubeconfig` secret (renamed to
+  `spoke-kubeconfig`).
+- v2 is archived locally: ~/code/k8s/fluxcd-v2, tagged `v2-final`
+  (ca44340). The remote now serves v3 only.
 
