@@ -1,0 +1,33 @@
+# THE SPOKE'S RADAR VIEW — the supplementary read surface for the shared
+# reader SA (`kiali`, the kiali-remote chart's render). The chart's own
+# kiali-viewer is deliberately narrow (kiali's needs); radar's spoke view
+# additionally needs the flux groups (helm/kustomize/source/the RS
+# operator's controlplane group) and the self-reviews it uses to derive
+# the caller's per-kind visibility. Read-only; rides the shared platform
+# build so every spoke gets it with the mesh prereqs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: radar-spoke-reader
+rules:
+  - apiGroups: ["helm.toolkit.fluxcd.io", "kustomize.toolkit.fluxcd.io",
+                "source.toolkit.fluxcd.io", "source.extensions.fluxcd.io",
+                "fluxcd.controlplane.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectaccessreviews", "selfsubjectreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: radar-spoke-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: radar-spoke-reader
+subjects:
+  - kind: ServiceAccount
+    name: kiali
+    namespace: istio-system

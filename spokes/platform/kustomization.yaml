@@ -16,3 +16,4 @@ resources:
   - ../../base/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds
   - ../../components/ztunnel-relay
+  - radar-reader-rbac.yaml
