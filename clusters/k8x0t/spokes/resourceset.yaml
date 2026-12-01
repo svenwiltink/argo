@@ -1,0 +1,137 @@
+# THE SPOKE WIRING TEMPLATE — ONE ResourceSet renders the four layer
+# Kustomizations for every spoke. The flux-operator reconciles it
+# (the CRDs ship with the operator; no extra controller). Adding a
+# spoke = one inputs entry + the per-spoke dir (namespace.yaml +
+# kubeconfig.enc.yaml — identity + credential, the ONLY per-spoke
+# files left). Templating: << inputs.name >> (Go text-template,
+# deliberately not {{ }}). The KS paths point at the shared profile.
+# make rs-render-check substitutes the inputs offline and runs the
+# ns-check on the rendered wiring (the gate does not lose the walls).
+# SSA-ADOPTION proven zero-churn: the old kustomize wiring was
+# removed from git; the prune:false KS objects survived and are now
+# ResourceSet-owned.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: spokes
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "5m"
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: spoke-wiring
+  inputs:
+    - name: k8x0s
+  resources:
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: crds
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./clusters/k8x0t/spokes/_profile/crds
+        prune: false
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: base
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./clusters/k8x0t/spokes/_profile/base
+        prune: false
+        targetNamespace: << inputs.name >>
+        patches:
+          # the cluster's identity inside istio (JSON-patch: spec.values
+          # is opaque — a strategic merge would replace the map)
+          - target:
+              group: helm.toolkit.fluxcd.io
+              kind: HelmRelease
+              name: istiod
+            patch: |-
+              - op: add
+                path: /spec/values/global
+                value:
+                  multiCluster:
+                    clusterName: << inputs.name >>
+          - target:
+              group: helm.toolkit.fluxcd.io
+              kind: HelmRelease
+              name: ztunnel
+            patch: |-
+              - op: add
+                path: /spec/values/multiCluster
+                value:
+                  clusterName: << inputs.name >>
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: charts
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./clusters/k8x0t/spokes/_profile/charts
+        prune: true
+        targetNamespace: << inputs.name >>
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: plain
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./clusters/k8x0t/spokes/_profile/plain
+        prune: true
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
+        patches:
+          # the telemetry relay: dual-write to the hub + the cluster stamp
+          - target:
+              group: operator.victoriametrics.com
+              kind: VMAgent
+              name: internalmetrics
+              namespace: victoriametrics
+            patch: |-
+              apiVersion: operator.victoriametrics.com/v1beta1
+              kind: VMAgent
+              metadata:
+                name: internalmetrics
+                namespace: victoriametrics
+              spec:
+                externalLabels:
+                  cluster: << inputs.name >>
+                remoteWrite:
+                  - url: "http://vmsingle-internalmetrics.victoriametrics.svc:8429/api/v1/write"
+                  - url: "http://89-41-170-155.haip.transip.net:8429/api/v1/write"
