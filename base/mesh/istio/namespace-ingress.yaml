@@ -1,0 +1,24 @@
+#   istio-ingress — the gateway dataplane, AMBIENT-ENROLLED
+#                   (istio.io/dataplane-mode: ambient). Kiali's ambient
+#                   gateway graph handling engages only when the
+#                   gateway's namespace IsAmbient (kiali #7937: in
+#                   ambient the gateway reports its L7 only as the
+#                   SOURCE proxy — kiali 2.3+ picks that up only for
+#                   ambient namespaces), and the istio ambient gateway
+#                   integration routes the gateway's outbound to
+#                   ambient backends via HBONE/ztunnel — which is what
+#                   creates the L4 gateway->backend legs in the
+#                   telemetry. v2 kept the gateway a standalone envoy;
+#                   flipped 2026-12-01: without the enrollment there
+#                   are no gateway->service edges in the graph.
+#
+# HUB-ONLY (a separate FILE from namespace.yaml since 2026-12-01:
+# spokes carry no ingress — the profile's crds build picks only
+# namespace.yaml). The Gateway object itself is
+# components/gateway/public, likewise hub-only now.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-ingress
+  labels:
+    istio.io/dataplane-mode: ambient

@@ -1,28 +1,11 @@
-# The two mesh namespaces, explicit, transformer-free:
+# The mesh namespace, explicit, transformer-free:
 #   istio-system  — istiod, ztunnel, CNI, and the per-cluster kiali
 #                   server + its ListenerSet/cert (see
-#                   clusters/<name>/apps/kiali/).
-#   istio-ingress — the gateway dataplane, AMBIENT-ENROLLED
-#                   (istio.io/dataplane-mode: ambient). Kiali's ambient
-#                   gateway graph handling engages only when the
-#                   gateway's namespace IsAmbient (kiali #7937: in
-#                   ambient the gateway reports its L7 only as the
-#                   SOURCE proxy — kiali 2.3+ picks that up only for
-#                   ambient namespaces), and the istio ambient gateway
-#                   integration routes the gateway's outbound to
-#                   ambient backends via HBONE/ztunnel — which is what
-#                   creates the L4 gateway→backend legs in the
-#                   telemetry. v2 kept the gateway a standalone envoy;
-#                   flipped 2026-12-01: without the enrollment there
-#                   are no gateway→service edges in the graph.
+#                   clusters/<name>/plain/kiali/).
+# (istio-ingress moved to namespace-ingress.yaml — a separate file so
+# hub-only clusters can pick it alone: spokes carry no ingress since
+# 2026-12-01.)
 apiVersion: v1
 kind: Namespace
 metadata:
   name: istio-system
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: istio-ingress
-  labels:
-    istio.io/dataplane-mode: ambient

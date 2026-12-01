@@ -70,8 +70,9 @@ fluxcd-v3/
             │   │                + the kubeConfig injection (prune: false)
             │   ├── charts/     the ADD-ON repository/release files +
             │   │                its kubeConfig injection (pruned)
-            │   └── plain/      the add-on plain objects: gateway/public,
-            │                    selfsigned-ca, vm-stack (pruned)
+            │   └── plain/      the add-on plain objects:
+            │                    selfsigned-ca, vm-stack (pruned;
+            │                    no ingress on spokes)
             └── <spoke>/        per-spoke wiring ONLY (7 small files):
                 ├── namespace.yaml            the hub ns named after the spoke
                 ├── kubeconfig.enc.yaml        sops'd; Secret name: spoke-kubeconfig

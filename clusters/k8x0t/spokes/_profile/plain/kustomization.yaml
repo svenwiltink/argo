@@ -1,8 +1,8 @@
 # THE SPOKE PLATFORM'S ADD-ONS — the plain objects class, defined
 # ONCE: every standard spoke's `plain` Kustomization points here.
 # Everything whose KIND is served by an operator the base/charts
-# profiles put on the spoke (the cold-boot rule): the gateway
-# profile, the self-signed CA chain, the VM stack. Retry-converges
+# profiles put on the spoke (the cold-boot rule): the self-signed CA
+# chain, the VM stack, the Kiali reader. Retry-converges
 # until those installs register their CRDs. The KS is PRUNED — git
 # is the source of truth for the add-ons. THE WALL (make
 # spoke-class-check enforces it): NO helm kinds and NO Namespace
@@ -11,10 +11,15 @@
 # ride `charts` instead. A spoke needing different content does
 # NOT edit this: thin per-spoke builds include the profile and
 # override (the escape hatch — see RUNBOOK §10).
+#
+# NO INGRESS ON SPOKES (2026-12-01): components/gateway/public and
+# the istio-ingress namespace are hub-only — a spoke is
+# mesh-internal (platform + telemetry + the kiali reader); the
+# vendored gateway-api CRDs still ride crds (istiod's Gateway API
+# readiness + future use).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../../../../components/gateway/public
   - ../../../../../components/selfsigned-ca
   - ../../../../../components/vm-stack
   # the Kiali remote-cluster reader: every standard spoke accepts the

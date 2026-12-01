@@ -215,8 +215,9 @@ same levels with `selfsigned-ca` instead of the LE pieces. On the
 standard set — crds = the namespace files + the vendored gateway-api
 CRDs; base = the platform repository/release files (hub-side HRs,
 kubeConfig-injected); charts = `vm-operator`; plain =
-`gateway/public` + `selfsigned-ca` + `vm-stack` (no kiali/flux-web
-on spokes — no keycloak clients).
+`selfsigned-ca` + `vm-stack` (no kiali/flux-web on spokes — no
+keycloak clients; and NO ingress: no gateway, no istio-ingress ns,
+no LB — a spoke is mesh-internal).
 
 **Prerequisites (imperative, per cluster — RUNBOOK §1–4)**: for LE
 clusters calico >= 3.32 (the ACME-solver CNP); the flux-operator
