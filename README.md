@@ -119,7 +119,8 @@ the spoke `platform` build.
 **Opt-in**: hub-only content ships IN `hub/` (the gateway profiles
 under `hub/plain/gateway/` — `public` wired, `private` revived but
 unwired — plus vm-stack, kiali-operator's helm, flux-web folded
-into its app dir, acme-solver, the LE issuer). `components/` keeps
+into its app dir, acme-solver, the LE issuer, radar — the gitops
+dashboard, read-only, in the mesh). `components/` keeps
 only ztunnel-relay (the spoke telemetry). The kiali reader ships as
 THE UPSTREAM CHART (an RS-rendered HelmRelease per spoke pulls
 kiali-server from kiali's own helm repo — no vendored RBAC). Podinfo
