@@ -4,8 +4,9 @@
 # baseURL, OIDC clientID + clientSecret, impersonation — no
 # credential ever sits in helm values or plaintext git). The
 # cluster-agnostic half (flux-web-admins CRB + the :9080
-# NetworkPolicy) lives in components/flux-web; the operator release
-# only points at the Secret (web.configSecretName,
+# NetworkPolicy) lives alongside in this dir (networkpolicy.yaml +
+# rbac.yaml — folded in from the old components/flux-web); the
+# operator release only points at the Secret (web.configSecretName,
 # operator-values.yaml).
 # The UI speaks OIDC itself — NO authservice chain. NO transformer:
 # objects span flux-system (exposure + secret) and istio-ingress (the
@@ -17,4 +18,6 @@ resources:
   - certificate.yaml
   - httproute.yaml
   - policies.yaml
+  - networkpolicy.yaml
+  - rbac.yaml
   - web-config.enc.yaml

@@ -15,7 +15,7 @@
 # HUB-ONLY (a separate FILE from namespace.yaml since 2026-12-01:
 # spokes carry no ingress — the profile's crds build picks only
 # namespace.yaml). The Gateway object itself is
-# components/gateway/public, likewise hub-only now.
+# hub/plain/gateway/public, likewise hub-only now.
 apiVersion: v1
 kind: Namespace
 metadata:

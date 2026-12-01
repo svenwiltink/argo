@@ -1,5 +1,5 @@
 # The Kiali CR — the cluster's OPT-IN to running a kiali server (the
-# operator comes from components/kiali-operator and deploys nothing by
+# operator comes from hub/charts/kiali-operator and deploys nothing by
 # itself). Full spec, no kustomize patches — what you read is what
 # runs. kiali gates ITSELF (auth.strategy openid, its own keycloak
 # login) — authservice is NOT in front of this host.

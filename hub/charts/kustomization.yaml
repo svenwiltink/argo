@@ -2,11 +2,12 @@
 # ride the plain level; their namespaces ride the crds level):
 # vm-operator (the vm-stack CRs in plain need it), kiali-operator
 # (operator-only: cr.create false; the Kiali CR + its SOPS'd oidc
-# secret are per-cluster, in plain/kiali).
+# secret are per-cluster, in plain/kiali). The kiali-operator helm
+# files live HERE (hub-only content ships with the hub).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../components/vm-operator/repository.yaml
   - ../../components/vm-operator/release.yaml
-  - ../../components/kiali-operator/repository.yaml
-  - ../../components/kiali-operator/release.yaml
+  - kiali-operator/repository.yaml
+  - kiali-operator/release.yaml

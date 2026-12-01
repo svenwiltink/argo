@@ -4,14 +4,18 @@
 # the VM stack (operator.victoriametrics.com kinds), flux-web's
 # NetworkPolicy/RBAC + the kiali and flux-web app objects and
 # their SOPS'd secrets (decrypt via this level's KS decryption).
+# The HUB-ONLY components live HERE (the locality rule: content
+# that only this cluster uses ships with the cluster) — only the
+# SPOKE-shared pieces stay in components/ (vm-operator,
+# kiali-remote, ztunnel-relay). gateway/private is REVIVED but not
+# wired (no include in resources yet).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../components/gateway/public
-  - ../../components/issuer-letsencrypt
-  - ../../components/acme-solver
-  - ../../components/vm-stack
-  - ../../components/flux-web
+  - gateway/public
+  - issuer-letsencrypt
+  - acme-solver
+  - vm-stack
   - kiali
   - flux-web
   - relay

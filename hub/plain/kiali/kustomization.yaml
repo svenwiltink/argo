@@ -1,5 +1,5 @@
 # The Kiali app — the per-cluster half of the kiali opt-in (the
-# operator-only HelmRelease lives in components/kiali-operator): the
+# operator-only HelmRelease lives in hub/charts/kiali-operator): the
 # Kiali CR (the OPT-IN that deploys the server — openid auth against
 # the keycloak realm, CONFIDENTIAL client, deployment.secret_name
 # mount), the exposure layer (ListenerSet + route + cert-manager

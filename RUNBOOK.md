@@ -17,7 +17,7 @@ Do these before anything else:
 
 - [ ] **calico >= 3.32** — required ONLY if the cluster issues via
       Let's Encrypt (its base build includes
-      `components/acme-solver`, the ACME-solver
+      `hub/plain/acme-solver`, the ACME-solver
       ClusterNetworkPolicy `policy.networking.k8s.io/v1alpha2`,
       which calico 3.32+ ships AND enforces). Verify:
 
