@@ -89,7 +89,7 @@ spoke-class-check: ## the walls: no helm kinds spoke-targeted; the hub-side char
 	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository") | .kind + "/" + .metadata.name' 2>/dev/null); \
 	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm kinds in the spoke-targeted build $$d (the dry-run wall):"; echo "$$out"; fail=1; fi; \
 	done; \
-	for d in spokes/*/charts; do \
+	for d in spokes/base spokes/*/charts; do \
 	  [ -f "$$d/kustomization.yaml" ] || continue; \
 	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
 	    | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \

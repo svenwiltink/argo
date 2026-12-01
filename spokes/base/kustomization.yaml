@@ -1,0 +1,25 @@
+# THE SPOKE PLATFORM HELM — the single source of truth stays the
+# ROOT yamls: FILE picks from base/ + components/vm-operator (the
+# namespace files ride the platform build — the classes stay pure).
+# The ONLY patch: the kind-targeted kubeConfig injection (the hub's
+# helm-controller installs every release into the spoke). The
+# per-spoke values (targetNamespace, the istio clusterName) live on
+# the base KS rendered by the ResourceSet — NOT here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base/mesh/istio/repository.yaml
+  - ../../base/mesh/istio/release.yaml
+  - ../../base/cert-manager/repository.yaml
+  - ../../base/cert-manager/release.yaml
+  - ../../components/vm-operator/repository.yaml
+  - ../../components/vm-operator/release.yaml
+patches:
+  - target:
+      kind: HelmRelease
+    patch: |
+      - op: add
+        path: /spec/kubeConfig
+        value:
+          secretRef:
+            name: spoke-kubeconfig

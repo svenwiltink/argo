@@ -7,5 +7,5 @@ metadata:
   namespace: podinfo
 spec:
   type: oci
-  url: ghcr.io/stefanprodan/charts
+  url: oci://ghcr.io/stefanprodan/charts
   interval: 1h
