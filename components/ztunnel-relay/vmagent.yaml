@@ -1,9 +1,11 @@
-# Scoped to THIS component's podscrape by name (the vm-operator's
-# apis.Selector shape — matchNames, the same family as the
-# podscrape's own namespaceSelector). The CRD is LAX: a dropped
-# field scrapes NOTHING (the "operational CR, zero targets" trap) —
-# verify the operator's rendered config + live targets after any
-# change, never trust the accepted spec alone.
+# Scoped to THIS component's podscrape BY LABEL (the selector
+# fields are standard LabelSelectors — live-proven: the operator's
+# admission webhook REJECTS matchNames with "unknown field", even
+# though the CRD itself is lax; the webhook is the real schema).
+# The CRD is LAX: a silently-dropped field scrapes NOTHING (the
+# "operational CR, zero targets" trap) — verify the operator's
+# rendered config + live targets after any change, never trust the
+# accepted spec alone.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAgent
 metadata:
@@ -14,8 +16,8 @@ spec:
   scrapeInterval: 30s
   selectAllByDefault: false
   podScrapeSelector:
-    matchNames:
-      - ztunnel
+    matchLabels:
+      relay.transip.dev/target: ztunnel
   remoteWrite:
     - url: "http://89-41-170-155.haip.transip.net:8429/api/v1/write"
   resources:

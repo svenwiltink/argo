@@ -9,6 +9,8 @@ kind: VMPodScrape
 metadata:
   name: ztunnel
   namespace: victoriametrics
+  labels:
+    relay.transip.dev/target: ztunnel
 spec:
   namespaceSelector:
     matchNames:
