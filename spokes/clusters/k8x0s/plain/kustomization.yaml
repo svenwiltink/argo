@@ -1,6 +1,5 @@
 # k8x0s's PLAIN OPT-INS — everything applied TO the spoke: its own
-# plain dirs (podinfo's namespace + exposure, the public gateway
-# profile, the LE issuer). The telemetry LEFT this level
+# plain dirs (podinfo's namespace). The telemetry LEFT this level
 # (the ztunnel relay is a platform component); the self-signed CA
 # chain was RETIRED with the other unused components (nothing on a
 # spoke consumed it — istiod mints its own CA; recover from git
@@ -9,5 +8,3 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - podinfo
-  - gateway
-  - issuer

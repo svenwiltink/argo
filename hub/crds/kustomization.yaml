@@ -7,9 +7,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base/mesh/istio/namespace.yaml
-  # hub pick: the gateway dataplane ns (k8x0s — the one spoke with
-  # an ingress — carries its own spoke-local copy in its plain build;
-  # the shared builds stay spoke-agnostic)
+  # hub-only: the gateway dataplane ns (spokes carry no ingress)
   - ../../base/mesh/istio/namespace-ingress.yaml
   - ../../base/cert-manager/namespace.yaml
   - ../../base/vm-operator/namespace.yaml

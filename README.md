@@ -106,9 +106,7 @@ fluxcd-v3/
             ├── kustomization.yaml    the identity build (credential)
             ├── charts/               opt-in helm (podinfo)
             └── plain/                opt-in plain (the spoke's
-                                     own dirs — podinfo's ns +
-                                     exposure, the public gateway
-                                     profile, the LE issuer)
+                                     own dirs — podinfo's namespace)
 ```
 
 ## Component catalog
@@ -126,12 +124,7 @@ dashboard, read-only, in the mesh). `components/` keeps
 only ztunnel-relay (the spoke telemetry). The kiali reader ships as
 THE UPSTREAM CHART (an RS-rendered HelmRelease per spoke pulls
 kiali-server from kiali's own helm repo — no vendored RBAC). Podinfo
-— k8x0s-only — lives in the spoke's own dirs. k8x0s is also the one
-spoke with a PUBLIC GATEWAY: the hub profile's spoke-local port in
-its plain build (the `istio-public` Gateway + the LB-range DENY + the
-:80 redirect + its own LE issuer, `plain/gateway/` + `plain/issuer/`)
-— podinfo's exposure (ListenerSet/route/cert/ALLOW — the k8x0t TLS
-shape, radar's twin) rides its app dir. A cluster's layer builds include exactly what it
+— k8x0s-only — lives in the spoke's own dirs. A cluster's layer builds include exactly what it
 runs.
 
 **Fleet observability** (RUNBOOK §12): the hub Kiali observes every
