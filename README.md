@@ -37,10 +37,14 @@ decrypting the credential), the platform (the spoke-side platform KS
 `kiali-remote` HelmRelease — the upstream chart, NO vendored RBAC),
 and the add-ons (the charts/plain KSs). The templates carry ONLY
 per-input values (namespaces, targetNamespace, the istio clusterName
-JSON-patches, the charts injection). The gate's cross-RS wall: all
-three lists IDENTICAL and matching the tree. NEVER delete an RS
-lightly — each GCs exactly its own slice (deleting `rs-addons` alone
-= every spoke's opt-ins, scoped).
+JSON-patches, the charts injection). The fleet list lives in the
+spokes' OWN registration files (`spokes/clusters/<name>/input.yaml`
+— Static providers, collected by ONE identical label selector in
+all three RSs): the RS files NEVER change for membership, and
+decommission = `rm -rf` the dir (the identity KS prunes the
+provider; no orphans). NEVER delete an RS lightly — each GCs
+exactly its own slice (deleting `rs-addons` alone = every spoke's
+opt-ins, scoped).
 
 Onboarding = the spoke's dir under `spokes/clusters/<name>/` + one
 line in the list; decommission = the reverse — the RS garbage-collects

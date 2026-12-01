@@ -451,17 +451,31 @@ no wiring content.
      via the `.keys/` round-trip (mint the KaaS `customer-admin`
      token; check its JWT `exp` — rotate by re-sopsing over the
      same file);
-   - `kustomization.yaml` — the identity build (the credential
-     only; the hub Namespace is rendered by the ResourceSet);
+   - `input.yaml` — the spoke's REGISTRATION (a ResourceSetInputProvider,
+     type Static, `defaultValues: {name: <name>}`, labeled
+     `app.kubernetes.io/part-of: spoke-wiring`): the three RSs
+     collect every provider with that label — the RS FILES NEVER
+     CHANGE for fleet membership;
+   - `kustomization.yaml` — the identity build (the credential +
+     the registration; the hub Namespace is rendered by the
+     ResourceSet);
    - optionally `charts/` + `plain/` — the spoke's opt-in builds:
-     thin per-spoke dirs that pick shared `components/` files.
-     A spoke needing DIFFERENT content does not fork anything —
-     the file picks + patches are local to its dirs (routing
-     rule: helm + `valuesFrom` config → `charts`; spoke-consumed
-     plain → pre-install ns/CRD files → `plain`).
-2. `make check` (renders every build + the RS per spoke dir),
-   commit the EXPLICIT paths, push. The chain (§13) discovers the
-   dir; the ResourceSet renders SEVEN objects per spoke: the hub
+     thin per-spoke dirs. A spoke needing DIFFERENT content does
+     not fork anything — the file picks + patches are local to
+     its dirs (routing rule: helm + `valuesFrom` config →
+     `charts`; spoke-consumed plain → pre-install ns/CRD files →
+     `plain`).
+2. **THE BOOTSTRAP (one imperative step)**: `kubectl --context <hub>
+   -n flux-system apply -f spokes/clusters/<name>/input.yaml` —
+   ONCE. The registration's vehicle is the identity KS, which the
+   RS renders FROM the registration's input: at COLD START the
+   circle must be broken by hand (live-proven 2026-12-01: without
+   this apply the RSs go Ready with ZERO inputs and GC everything).
+   After the apply the identity KS owns the provider (SSA) and
+   the loop is self-sustaining.
+3. `make check` (renders every build + the RS per registration),
+   commit the EXPLICIT paths, push. The chain (§13) wires the
+   spoke; the ResourceSets render SEVEN objects per spoke: the hub
    Namespace + the `identity` KS (flux-system — decrypts the
    kubeconfig secret into the namespace) + the `kiali-remote`
    HelmRelease (the upstream kiali-server chart, reader-only) + the
@@ -631,6 +645,23 @@ IDENTICAL + matching `spokes/clusters/*/` both ways. Onboarding =
 the dir + the line in each RS; decommission = the reverse (each RS
 GCs exactly its input's slice — probe-proven). NEVER delete an RS
 lightly; each GCs its own slice (rs-addons alone = the opt-ins).
+
+THE REGISTRATION CHAIN (live 12-01, the full circle): the fleet
+list moved from the RSs' spec.inputs into the spokes' OWN
+registration files (input.yaml — Static providers, collected by
+ONE identical label selector in all three RSs; the identity KS
+applies each provider hub-side, prune: true → decommission =
+rm the dir, no orphans, no RS edits). THE COLD-START DEADLOCK
+(live-proven the hard way): the provider's vehicle is the RS-
+rendered identity KS — at cold start NOTHING applies the
+provider, the RSs go Ready with ZERO inputs and GC EVERYTHING;
+the unlock = ONE manual `kubectl apply` of the registration
+(the §10 bootstrap step), after which the identity KS owns it.
+The strips held through the GC: istiod/podinfo/the reader SA
+ages unchanged — the spoke never noticed the unmanaged window.
+The input id is now PROVIDER-UID-DERIVED (not
+adler32(rs-ns/name)): stable while the provider object lives
+(a spoke re-registration = a new uid = one churn cycle).
 
 The RS-SPLIT MIGRATION (live-proven 2026-12-01, zero churn): the
 old single RS's GC deletes everything it rendered before the new
