@@ -164,6 +164,15 @@ spec:
       - name: kubeconfigs
         secret:
           secretName: radar-kubeconfigs
+    # THE MOUNT (the missing half that crash-looped us: the volume alone
+    # leaves /kubeconfigs absent in the container and the binary FATALS
+    # with 'no valid kubeconfig files found' — flux then rolls the
+    # deployment back to the last good spec, which is how RollingUpdate
+    # kept resurrecting).
+    extraVolumeMounts:
+      - name: kubeconfigs
+        mountPath: /kubeconfigs
+        readOnly: true
     resources:
       requests:
         cpu: 25m
