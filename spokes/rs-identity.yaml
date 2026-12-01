@@ -1,0 +1,54 @@
+# THE IDENTITY RESOURCESET — per fleet-list entry it renders the
+# spoke's IDENTITY on the hub: the Namespace (a plain object — no
+# chicken-and-egg with the KSs that live in it) + the identity KS
+# (flux-system, beside the RSs: its sops decryption applies the
+# spoke's kubeconfig secret into the namespace; prune: true so a
+# decommissioned input's credential goes with it).
+# ONE of THREE RSs by concern (rs-identity / rs-platform /
+# rs-addons) — the fleet list is IDENTICAL in all three (the gate
+# enforces it + the tree); NEVER delete any of them lightly: each
+# RS's GC deletes exactly its own rendered slice.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: spokes-identity
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "5m"
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: spoke-wiring
+  inputs:
+    # THE FLEET LIST — one entry per spoke, IDENTICAL in every RS
+    # (rs-identity/rs-platform/rs-addons; make check fails on any
+    # divergence or a tree mismatch). Onboarding = the dir under
+    # spokes/clusters/ + the line in each RS; decommissioning = the
+    # reverse — each RS GCs exactly that input's slice.
+    - name: k8x0s
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: << inputs.name >>
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: identity
+        namespace: flux-system
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/clusters/<< inputs.name >>
+        prune: true
+        decryption:
+          provider: sops
+          secretRef:
+            name: sops-age

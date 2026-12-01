@@ -1,0 +1,71 @@
+# THE ADD-ONS RESOURCESET — per fleet-list entry it renders the
+# spoke's TWO OPT-IN LEVELS (pruned — git is the truth): the charts
+# KS (hub-side, the kubeConfig injection on every opted-in
+# HelmRelease) + the plain KS (spoke-side). The opt-in CONTENT
+# lives in the spoke's own dirs (spokes/clusters/<name>/{charts,
+# plain}) — a spoke opts in by having the builds.
+# ONE of THREE RSs by concern; the fleet list is IDENTICAL in all
+# three; each RS's GC deletes exactly its own rendered slice —
+# deleting THIS one (and only this one) is the scoped way to drop
+# every spoke's add-ons without touching identity or platform.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: spokes-addons
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "5m"
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: spoke-wiring
+  inputs:
+    # THE FLEET LIST — identical in every RS (the gate enforces it)
+    - name: k8x0s
+  resources:
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: charts
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/clusters/<< inputs.name >>/charts
+        prune: true
+        targetNamespace: << inputs.name >>
+        patches:
+          # every opted-in HelmRelease installs into the spoke
+          - target:
+              kind: HelmRelease
+            patch: |
+              - op: add
+                path: /spec/kubeConfig
+                value:
+                  secretRef:
+                    name: spoke-kubeconfig
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: plain
+        namespace: << inputs.name >>
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/clusters/<< inputs.name >>/plain
+        prune: true
+        kubeConfig:
+          secretRef:
+            name: spoke-kubeconfig
