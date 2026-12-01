@@ -15,3 +15,6 @@ operator-values.yaml
 .sopsrc
 *.sopsrc
 spoke-instance.yaml
+
+# editor sops-plugin plaintext leftovers — NEVER commit
+.decrypted~*
