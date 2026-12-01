@@ -26,6 +26,11 @@ metadata:
   name: kiali
   namespace: istio-system
 spec:
+  # the fleet name of the HOME cluster — with the remote cluster
+  # (k8x0s) defined by the kiali-multi-cluster-secret's stringData
+  # key, the UI shows k8x0t/k8x0s instead of kubernetes/k8x0s
+  kubernetes_config:
+    cluster_name: k8x0t
   auth:
     strategy: openid
     openid:

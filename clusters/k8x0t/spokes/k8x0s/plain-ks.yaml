@@ -21,3 +21,28 @@ spec:
   kubeConfig:
     secretRef:
       name: spoke-kubeconfig
+  patches:
+    # the telemetry relay: the spoke's vmagent ALSO remote-writes to
+    # the hub vmsingle (the relay LB), the series relabeled
+    # cluster=k8x0s — the hub Kiali's single metrics endpoint then
+    # covers the whole fleet (VM-native aggregation, no prometheus
+    # federation). Dual-write: the local vmsingle stays filled (the
+    # spoke keeps working standalone).
+    - target:
+        group: operator.victoriametrics.com
+        kind: VMAgent
+        name: internalmetrics
+        namespace: victoriametrics
+      patch: |-
+        apiVersion: operator.victoriametrics.com/v1beta1
+        kind: VMAgent
+        metadata:
+          name: internalmetrics
+          namespace: victoriametrics
+        spec:
+          remoteWrite:
+            - url: "http://vmsingle-internalmetrics.victoriametrics.svc:8429/api/v1/write"
+            - url: "http://89-41-170-155.haip.transip.net:8429/api/v1/write"
+              relabelConfigs:
+                - targetLabel: cluster
+                  replacement: k8x0s
