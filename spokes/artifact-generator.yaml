@@ -1,0 +1,25 @@
+# THE SPOKE SCANNER — the source-watcher decomposes the fleet repo:
+# every directory under spokes/clusters/ becomes ONE ExternalArtifact
+# named after it, AUTO-LABELED with the {name} capture (name=<spoke>)
+# plus the commonMetadata label (the provider's selector target).
+# This object + the provider + the ResourceSet = the wiring chain;
+# the spoke lifecycle is driven purely by the directory tree.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: spokes
+  namespace: flux-system
+spec:
+  sources:
+    - alias: fleet
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@fleet/spokes/clusters/{name}"
+  artifacts:
+    - name: "{name}"
+      copy:
+        - from: "@fleet/spokes/clusters/{name}/**"
+          to: "@artifact/"
+  commonMetadata:
+    labels:
+      fleet.transip.dev/spoke: "true"

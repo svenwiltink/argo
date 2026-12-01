@@ -1,10 +1,11 @@
-# The spokes layer build — the OPINIONATED ResourceSet (the platform
-# + the two opt-in KSs, rendered per inputs entry) + one subdir per
-# spoke (identity + credential: the hub Namespace + the sops'd
-# kubeconfig, listed in that order so the secret applies into an
-# existing namespace).
+# The spokes layer build — the wiring chain and NOTHING per-spoke:
+# the ArtifactGenerator scanning spokes/clusters/, the fleet
+# provider collecting its artifacts, the opinionated ResourceSet
+# rendering every spoke's identity + platform + opt-ins. A spoke
+# exists iff its directory does.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - artifact-generator.yaml
+  - input-provider.yaml
   - resourceset.yaml
-  - k8x0s

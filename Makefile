@@ -42,7 +42,7 @@ build: ## render EVERY kustomization dir; non-zero on any failure
 
 ns-check: ## every namespaced object renders an EXPLICIT namespace; zero transformers
 	@fail=0; \
-	if grep -rn --include=kustomization.yaml '^namespace:' base components clusters; then \
+	if grep -rn --include=kustomization.yaml '^namespace:' base components hub spokes; then \
 	  echo "NS-CHECK FAILED: kustomization-level namespace transformer present (the kiali/CNP rule: explicit namespaces only)"; \
 	  fail=1; \
 	fi; \
@@ -83,13 +83,13 @@ crds-refresh: ## re-vendor the gateway-api CRDs at GATEWAY_API_VERSION
 .PHONY: spoke-class-check
 spoke-class-check: ## the walls: no helm kinds spoke-targeted; the hub-side charts builds are kind-allowlisted
 	@fail=0; \
-	for d in spokes/platform spokes/*/plain; do \
+	for d in spokes/platform spokes/clusters/*/plain; do \
 	  [ -f "$$d/kustomization.yaml" ] || continue; \
 	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
 	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository") | .kind + "/" + .metadata.name' 2>/dev/null); \
 	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm kinds in the spoke-targeted build $$d (the dry-run wall):"; echo "$$out"; fail=1; fi; \
 	done; \
-	for d in spokes/base spokes/*/charts; do \
+	for d in spokes/base spokes/clusters/*/ spokes/clusters/*/charts; do \
 	  [ -f "$$d/kustomization.yaml" ] || continue; \
 	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone "$$d" 2>/dev/null \
 	    | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \

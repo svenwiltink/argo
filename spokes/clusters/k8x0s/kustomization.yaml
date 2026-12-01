@@ -1,0 +1,8 @@
+# k8x0s's identity build — just the credential (the hub Namespace is
+# rendered by the ResourceSet itself; the identity KS decrypts this
+# secret into it). The two opt-in builds (charts/ + plain/) are
+# referenced by the RS-rendered KSs by path, not included here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kubeconfig.enc.yaml

@@ -6,9 +6,9 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../../components/podinfo/namespace.yaml
-  - ../../../components/selfsigned-ca
-  - ../../../components/vm-stack
+  - ../../../../components/podinfo/namespace.yaml
+  - ../../../../components/selfsigned-ca
+  - ../../../../components/vm-stack
 patches:
   # the telemetry relay: the vmagent dual-writes to the hub vmsingle
   # (the relay LB) with every series stamped cluster=k8x0s

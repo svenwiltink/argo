@@ -30,10 +30,44 @@ spec:
   # name) — onboarding a spoke never touches this template; removing
   # a provider GCs that spoke's rendered wiring.
   inputsFrom:
-    - selector:
-        matchLabels:
-          app.kubernetes.io/part-of: spoke-wiring
+    # the fleet provider: it collects the ExternalArtifacts the
+    # ArtifactGenerator (spokes/artifact-generator.yaml) derives from
+    # the spokes/clusters/ DIRECTORY TREE — one artifact (labeled
+    # name=<spoke>) per spoke dir. Adding a spoke = adding a dir;
+    # the whole chain (AG scan -> provider export -> this render)
+    # discovers it. Removing the dir GCs the artifact, the input,
+    # and the rendered wiring.
+    - name: spokes
   resources:
+    # ---- the identity (applied FIRST: the namespace renders as a
+    # plain object — no chicken-and-egg with the KSs that live in
+    # it) and the identity KS (in flux-system, beside the RS: its
+    # sops decryption applies the spoke's kubeconfig secret into
+    # the namespace; prune: true so a decommissioned input's
+    # credential goes with it) ----
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: << inputs.name >>
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: identity
+        namespace: flux-system
+      spec:
+        interval: 10m
+        retryInterval: 1m
+        timeout: 5m
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+          namespace: flux-system
+        path: ./spokes/clusters/<< inputs.name >>
+        prune: true
+        decryption:
+          provider: sops
+          secretRef:
+            name: sops-age
     # ---- the platform pair (prune: false — incident-proofed) ----
     - apiVersion: kustomize.toolkit.fluxcd.io/v1
       kind: Kustomization
@@ -105,7 +139,7 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./spokes/<< inputs.name >>/charts
+        path: ./spokes/clusters/<< inputs.name >>/charts
         prune: true
         targetNamespace: << inputs.name >>
         patches:
@@ -131,7 +165,7 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./spokes/<< inputs.name >>/plain
+        path: ./spokes/clusters/<< inputs.name >>/plain
         prune: true
         kubeConfig:
           secretRef:

@@ -7,6 +7,8 @@ flux-operator's template pass), then enforces the SAME walls the gate
 holds everywhere:
   * object count == len(spec.resources)  (non-vacuous by construction)
   * every rendered object's metadata.namespace == the input's name
+    (exempt: the cluster-scoped Namespace + the identity KS, which
+    lives in flux-system beside the RS)
   * no unresolved markers (a missing input field fails HERE, offline —
     probe-proven: the operator fails a missing key with a hard build
     error, so the gate sees it first)
@@ -28,26 +30,21 @@ def main() -> int:
     doc = json.loads(raw)
     spec = doc["spec"]
     resources = spec["resources"]
-    # the inputs come from the per-spoke providers (spec.inputsFrom ->
-    # every spokes/*/input-provider.yaml, type Static): gather their
-    # defaultValues; a provider missing `name` fails the walls below
-    # (its markers stay unresolved in the render)
+    # the inputs are the SPOKE DIRS: the ArtifactGenerator scans
+    # spokes/clusters/{name} (the same set), the provider exports
+    # name=<spoke> per dir. A dir without an aggregation
+    # kustomization.yaml would break the glob include — fail here.
     import glob
 
     inputs = []
-    for f in sorted(glob.glob("spokes/*/input-provider.yaml")):
-        praw = subprocess.run(
-            ["yq", "-o=json", ".", f], capture_output=True, text=True, check=True
-        ).stdout
-        pdoc = json.loads(praw)
-        vals = dict(pdoc.get("spec", {}).get("defaultValues", {}))
-        if "name" not in vals:
-            print(f"RS-RENDER FAILED: provider {f} carries no defaultValues.name")
-            fail = 1
-            continue
-        inputs.append(vals)
+    for d in sorted(glob.glob("spokes/clusters/*/")):
+        name = d.rstrip("/").split("/")[-1]
+        if not glob.glob(d + "kustomization.yaml"):
+            print(f"RS-RENDER FAILED: {d} has no aggregation kustomization.yaml")
+            return 1
+        inputs.append({"name": name})
     if not inputs:
-        print("RS-RENDER FAILED: no input providers found under spokes/*/")
+        print("RS-RENDER FAILED: no spoke dirs found under spokes/clusters/")
         return 1
     tmpl_count = len(resources)
     marker = re.compile(r"<<\s*inputs\.(\w+)\s*>>")
@@ -64,14 +61,21 @@ def main() -> int:
 
         unresolved = [t for t in rendered if "<<" in t]
         parsed = [json.loads(t) for t in rendered]
-        namespaces = [
-            r.get("metadata", {}).get("namespace", "MISSING") for r in parsed
-        ]
-        bad_ns = [
-            (r["metadata"]["name"], ns)
-            for r, ns in zip(parsed, namespaces)
-            if ns != inp["name"]
-        ]
+        # the ns wall: every namespaced object lives in the input's
+        # namespace, EXCEPT the cluster-scoped Namespace (rendered as
+        # a plain object) and the identity KS (flux-system, beside
+        # the RS — it decrypts the credential INTO the namespace)
+        bad_ns = []
+        for r in parsed:
+            kind = r.get("kind", "?")
+            name = r.get("metadata", {}).get("name", "?")
+            ns = r.get("metadata", {}).get("namespace", "MISSING")
+            if kind == "Namespace":
+                continue
+            if name == "identity" and ns == "flux-system":
+                continue
+            if ns != inp["name"]:
+                bad_ns.append((name, ns))
 
         if unresolved or bad_ns or len(parsed) != tmpl_count:
             fail = 1

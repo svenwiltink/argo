@@ -1,9 +1,0 @@
-# k8x0s's per-spoke files: identity (the hub ns) + credential (the
-# sops'd kubeconfig) + its two opt-in builds (charts/ + plain/). The
-# platform and the layer KSs are RENDERED by the ResourceSet.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - namespace.yaml
-  - input-provider.yaml
-  - kubeconfig.enc.yaml
