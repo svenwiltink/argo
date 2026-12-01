@@ -1,0 +1,12 @@
+# THE PLATFORM PREREQUISITES BUILD — the namespace picks (the flat
+# components' namespace.yaml files) + the vendored gateway-api
+# CRDs. The hub's own platform namespaces come from HERE (the base
+# build takes only the helm files — same file-pick rule as the
+# spoke profile).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../base/mesh/istio/namespace.yaml
+  - ../../../base/cert-manager/namespace.yaml
+  - ../../../components/vm-operator/namespace.yaml
+  - ../../../base/gateway-api-crds

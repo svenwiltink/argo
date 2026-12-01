@@ -438,34 +438,38 @@ namespaces, helm releases and CRs — never a flux object.
 
 1. Copy `clusters/k8x0t/spokes/k8x0s/` →
    `clusters/k8x0t/spokes/<name>/` and set the per-spoke values: the
-   Namespace name; the three KS CRs' namespace + the base KS's
+   Namespace name; the four KS CRs' namespace + the base/charts KSs'
    `targetNamespace`; the kubeconfig Secret's namespace. The KS
    paths POINT AT THE SHARED PROFILE (`../_profile/*`) — a standard
-   spoke writes NO content, and the Secret name stays
+   spoke writes NO content. The Secret name stays
    `spoke-kubeconfig` (fixed; the per-spoke namespace
    disambiguates). List the dir in
    `clusters/k8x0t/spokes/kustomization.yaml`.
 2. A spoke that needs DIFFERENT content does not fork the profile:
    create thin per-spoke build dirs that include the profile and
    override (kustomize composition), and point that spoke's KS CRs
-   at them instead.
+   at them instead. Routing files of a MIXED component (helm +
+   standard objects): helm files + `valuesFrom` config → the helm
+   level they serve (`base` platform / `charts` add-on, hub-side —
+   the gate allowlists their kinds); spoke-consumed plain objects →
+   `crds` (pre-install) or `plain` (post-operator).
 3. Mint the spoke kubeconfig (the KaaS `customer-admin` token —
    check its JWT `exp`; rotate by re-running this step before it
    expires) and sops it over the wiring's `kubeconfig.enc.yaml`
    (the `.keys/` round-trip; plaintext input ends in `.enc.yaml`).
 4. `make check`, commit the EXPLICIT paths, push. The spokes layer
    converges: namespace → kubeconfig secret (decrypted in-flight) →
-   the three KSs.
+   the four KSs.
 
 ### Convergence + verification
 
 - `crds` applies instantly (the profile's namespace files +
-  vendored gateway-api CRDs on the spoke). `base` applies hub-side
-  instantly — the HUB's helm-controller then installs into the
-  spoke through `spec.kubeConfig`. `components` retry-converges
-  once the base layer's CRDs register on the spoke (~minutes on a
-  cold spoke).
-- Hub: `kubectl -n <name> get ks` (three, Ready) and
+  vendored gateway-api CRDs on the spoke). `base` and `charts`
+  apply hub-side instantly — the HUB's helm-controller then
+  installs both into the spoke through `spec.kubeConfig`. `plain`
+  retry-converges once the base/charts layers' operators register
+  their CRDs on the spoke (~minutes on a cold spoke).
+- Hub: `kubectl -n <name> get ks` (four, Ready) and
   `flux -n <name> get hr` (the spoke's releases, hub-side).
 - Spoke: `helm ls -A` (the platform releases), the platform pods
   (istiod/cni/ztunnel, cert-manager, vm-operator), the CRs (Gateway,
@@ -476,12 +480,18 @@ namespaces, helm releases and CRs — never a flux object.
   (403 through the gateway = the pool drifted — fix the component
   default; no per-cluster patches exist; RUNBOOK §5).
 
-### Decommission + rotation (manual — everything is prune: false)
+### Decommission + rotation (manual — the platform layers are
+### prune: false; the add-on layers prune with git)
 
-- Removing a spoke from git does NOT delete anything anywhere:
-  delete the hub KSs (`kubectl -n <name> delete ks` — the spoke
-  objects survive, prune: false), then clean the spoke cluster
-  itself (or delete the cluster), then the hub namespace.
+- Removing a spoke from git does NOT delete the platform anywhere:
+  the platform KSs (crds, base) are prune: false, and a deleted KS
+  leaves its objects in place anyway (flux prunes on reconcile, not
+  on KS deletion — true for the pruned add-on KSs too). Delete the
+  hub KSs (`kubectl -n <name> delete ks`), then clean the spoke
+  cluster itself (or delete the cluster), then the hub namespace.
+  Dropping an ADD-ON from the profile's charts/plain builds DOES
+  remove it from every standard spoke (prune: true) — that is the
+  intended git-managed behavior.
 - Rotating the kubeconfig = sops the new one over the same
   `kubeconfig.enc.yaml`, push — the spokes layer re-applies the
   secret and the controllers pick it up on their next reconcile.
@@ -497,7 +507,12 @@ path proven through four v2 restructures).
 - The spoke kubeconfig Secret is RE-NAMED in v3 (`spoke-kubeconfig`,
   fixed): the new secret applies alongside the old one, and the KS
   CRs switch their `kubeConfig.secretRef` in the same push — then
-  delete the old secret manually (everything is prune: false).
+  delete the old secret manually.
+- The hub's levels change shape: `apps` → `charts` + `plain`, and
+  `base` splits into `crds` + `base` (+ `charts`). The old `apps`
+  KS object is pruned by the root (it was prune: false — its
+  objects survive) and the new levels SSA-adopt them; watch one
+  interval, then freeze v2.
 - Same CR names + namespaces throughout: the new repo's objects
   SSA-merge over the live ones. No orphans, no re-installs — watch
   one full interval, then freeze v2 (archived, not deleted).

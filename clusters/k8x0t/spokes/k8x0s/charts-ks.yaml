@@ -1,0 +1,23 @@
+# k8x0s's ADD-ON helm layer — HUB-SIDE (NO kubeConfig on this KS):
+# the profile's add-on HelmRelease objects land in THIS namespace
+# via the controller-injected namespace transformer
+# (targetNamespace), each carrying its own spec.kubeConfig (the
+# profile's kind-targeted injection) — the HUB's helm-controller
+# installs into the spoke. PRUNED: git is the source of truth for
+# the add-ons (unlike the platform levels crds/base).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: charts
+  namespace: k8x0s
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./clusters/k8x0t/spokes/_profile/charts
+  prune: true
+  targetNamespace: k8x0s

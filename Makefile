@@ -74,23 +74,32 @@ crds-refresh: ## re-vendor the gateway-api CRDs at GATEWAY_API_VERSION
 	@echo "vendored gateway-api $(GATEWAY_API_VERSION) -> $(CRDS_FILE)"
 
 # THE STRUCTURAL WALLS, as code: a spoke-targeted (kubeConfig'd)
-# build can never contain helm kinds (the spoke has no flux CRDs —
-# the dry-run aborts); the hub-side spoke build can never contain
-# Namespace kinds (they would co-manage the hub's own platform
-# namespaces). Checked on the shared profile — the one place the
-# spoke platform is defined.
+# profile build can never contain helm kinds (the spoke has no flux
+# CRDs — the dry-run aborts); the hub-side profile builds (base =
+# the platform, charts = the add-ons) can never contain Namespace
+# kinds (they would co-manage the hub's own platform namespaces)
+# and are otherwise KIND-ALLOWLISTED (helm + valuesFrom config
+# only — anything else lands on the HUB where the spoke can't use
+# it). Checked on the shared profile — the one place the spoke
+# platform is defined.
 SPOKE_PROFILE := clusters/k8x0t/spokes/_profile
 
 .PHONY: spoke-class-check
-spoke-class-check: ## the walls: no helm kinds in spoke-targeted builds; no Namespace kinds in the hub-side spoke build
+spoke-class-check: ## the walls: no helm kinds in spoke-targeted builds; the hub-side ones are kind-allowlisted
 	@fail=0; \
 	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/crds 2>/dev/null \
 	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository") | .kind + "/" + .metadata.name' 2>/dev/null); \
 	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm kinds in the crds profile (the dry-run wall):"; echo "$$out"; fail=1; fi; \
-	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/components 2>/dev/null \
+	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/plain 2>/dev/null \
 	    | yq eval-all 'select(.kind == "HelmRelease" or .kind == "HelmRepository" or .kind == "Namespace") | .kind + "/" + .metadata.name' 2>/dev/null); \
-	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm/namespace kinds in the components profile (the dry-run wall):"; echo "$$out"; fail=1; fi; \
-	  out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/base 2>/dev/null \
-	    | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \
-	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: Namespace kinds in the base profile (the same-object wall):"; echo "$$out"; fail=1; fi; \
+	  if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: helm/namespace kinds in the plain profile (the dry-run wall):"; echo "$$out"; fail=1; fi; \
+	  for lvl in base charts; do \
+	    out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/$$lvl 2>/dev/null \
+	      | yq eval-all 'select(.kind == "Namespace") | .metadata.name' 2>/dev/null); \
+	    if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: Namespace kinds in the $$lvl profile (the same-object wall):"; echo "$$out"; fail=1; fi; \
+	    out=$$(kustomize build --load-restrictor LoadRestrictionsNone $(SPOKE_PROFILE)/$$lvl 2>/dev/null \
+	      | yq eval-all '.kind' 2>/dev/null | grep -vxF -e '---' -e 'null' | sort -u \
+	      | grep -vxF -e HelmRelease -e HelmRepository -e ConfigMap -e Secret); \
+	    if [ -n "$$out" ]; then echo "SPOKE-CLASS FAILED: kinds outside the $$lvl allowlist (helm + valuesFrom config only — anything else lands on the HUB where the spoke can't use it):"; echo "$$out"; fail=1; fi; \
+	  done; \
 	  exit $$fail

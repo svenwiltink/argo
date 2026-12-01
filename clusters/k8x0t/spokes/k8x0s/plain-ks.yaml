@@ -1,0 +1,23 @@
+# k8x0s's ADD-ON plain layer — the operator-served CRs + plain
+# objects, applied to the SPOKE via kubeConfig. Content = the
+# shared profile; retry-converges until the base/charts layers'
+# operators register their CRDs on the spoke. PRUNED: git is the
+# source of truth for the add-ons (unlike the platform levels).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: plain
+  namespace: k8x0s
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./clusters/k8x0t/spokes/_profile/plain
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: spoke-kubeconfig

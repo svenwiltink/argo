@@ -1,0 +1,12 @@
+# THE ADD-ON HELM BUILD — this cluster's opt-in charts (their CRs
+# ride the plain level; their namespaces ride the crds level):
+# vm-operator (the vm-stack CRs in plain need it), kiali-operator
+# (operator-only: cr.create false; the Kiali CR + its SOPS'd oidc
+# secret are per-cluster, in plain/kiali).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../components/vm-operator/repository.yaml
+  - ../../../components/vm-operator/release.yaml
+  - ../../../components/kiali-operator/repository.yaml
+  - ../../../components/kiali-operator/release.yaml

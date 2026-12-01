@@ -1,0 +1,27 @@
+# THE SPOKE PLATFORM'S ADD-ONS — the helm charts class, defined
+# ONCE: every standard spoke's `charts` Kustomization points here.
+# The SAME hub-side mechanism as base (the KS's targetNamespace +
+# this kubeConfig injection), but the KS is PRUNED: git is the
+# source of truth for what a spoke opted in — dropping a chart
+# here uninstalls it from every standard spoke. MIXED COMPONENTS:
+# helm additions + their release-consumed config (valuesFrom
+# Config/Secret — resolved hub-side by helm-controller) ride this
+# class; spoke-consumed plain objects NEVER do (they land on the
+# HUB — the gate allowlists this build like base).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # additional addons for better experience
+  - ../../../../../components/vm-operator/repository.yaml
+  - ../../../../../components/vm-operator/release.yaml
+patches:
+  # the spoke kubeconfig (fixed name; the spoke's hub ns resolves it):
+  # the hub's helm-controller installs through it
+  - target:
+      kind: HelmRelease
+    patch: |
+      - op: add
+        path: /spec/kubeConfig
+        value:
+          secretRef:
+            name: spoke-kubeconfig

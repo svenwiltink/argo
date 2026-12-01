@@ -1,26 +1,15 @@
-# THE PLATFORM-INSTALL BUILD — base/ (the mandatory set) + this
-# cluster's operator INSTALLS. Install-only: namespaces, helm
-# repositories, helm releases, vendored CRDs — ZERO objects of a
-# kind served by a helm release in this same artifact. That is the
-# cold-boot rule (live-proven on the KIND cluster): the
-# kustomize-controller's pre-apply dry-run ABORTS the whole
-# reconcile on any unknown kind, so an operator's CRs sharing the
-# artifact with the operator's install deadlock it — the CRs ride
-# the apps layer instead, fail-retrying until these installs
+# THE PLATFORM HELM BUILD — the mesh + cert-manager installs:
+# repository/release picks ONLY (their namespace files ride the
+# crds level — the same-object wall does not exist hub-local, but
+# the file-pick keeps the levels class-pure and uniform with the
+# spoke profile). Install-only, ZERO objects of a kind served by a
+# helm release in this same artifact (the cold-boot rule): their
+# CRs ride the plain level, fail-retrying until these installs
 # register their CRDs, then converging.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # --- the mandatory set (the platform components carry their own
-  #     namespaces; the CRDs are vendored) ---
-  - ../../../base/mesh
-  - ../../../base/gateway-api-crds
-  - ../../../base/cert-manager
-  # --- the ACME-solver CNP (k8x0t issues via Let's Encrypt; the
-  #     calico kind is served by the CNI, not a helm release here —
-  #     base-safe) ---
-  - ../../../components/acme-solver
-  # --- the operator INSTALLS (their CRs ride the apps layer) ---
-  - ../../../components/kiali-operator
-  - ../../../components/vm-operator
-  - ../../../components/flux-web
+  - ../../../base/mesh/istio/repository.yaml
+  - ../../../base/mesh/istio/release.yaml
+  - ../../../base/cert-manager/repository.yaml
+  - ../../../base/cert-manager/release.yaml

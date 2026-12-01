@@ -1,25 +1,27 @@
-# THE SPOKE PLATFORM — the helm class, defined ONCE: every standard
-# spoke's `base` Kustomization points here. FILE picks from the flat
-# components (repository + release — the namespace files stay OUT:
-# hub-side they would co-manage the hub's own platform namespaces;
-# the spoke gets them via the crds profile instead). THE WALL
-# (make spoke-class-check enforces it): NO Namespace kinds here.
-# Placement needs no patches: hub-side = the KS's spec.targetNamespace
-# (the controller-injected namespace transformer, scoped to the
-# spoke's hub namespace), spoke-side = the components' own explicit
-# storageNamespace/targetNamespace. The ONLY patch is the kubeConfig
-# injection — kind-targeted, with a FIXED secret name: the per-spoke
-# namespace disambiguates (each spoke's wiring applies its own
-# `spoke-kubeconfig` secret).
+# THE SPOKE PLATFORM — the platform helm class, defined ONCE: every
+# standard spoke's `base` Kustomization points here. FILE picks
+# from the flat components (repository + release — the namespace
+# files stay OUT: hub-side they would co-manage the hub's own
+# platform namespaces; the spoke gets them via the crds profile
+# instead). THE WALL (make spoke-class-check enforces it): NO
+# Namespace kinds here, and nothing outside the helm allowlist
+# (HelmRelease, HelmRepository, ConfigMap, Secret). Placement needs
+# no patches: hub-side = the KS's spec.targetNamespace (the
+# controller-injected namespace transformer, scoped to the spoke's
+# hub namespace), spoke-side = the components' own explicit
+# storageNamespace/targetNamespace. The ONLY patch is the
+# kubeConfig injection — kind-targeted, with a FIXED secret name:
+# the per-spoke namespace disambiguates (each spoke's wiring
+# applies its own `spoke-kubeconfig` secret). The KS is PRUNE-PROTECTED
+# (prune: false — the platform survives any hub-side event).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  # base components needed on every cluster
   - ../../../../../base/mesh/istio/repository.yaml
   - ../../../../../base/mesh/istio/release.yaml
   - ../../../../../base/cert-manager/repository.yaml
   - ../../../../../base/cert-manager/release.yaml
-  - ../../../../../components/vm-operator/repository.yaml
-  - ../../../../../components/vm-operator/release.yaml
 patches:
   # the spoke kubeconfig (fixed name; the spoke's hub ns resolves it):
   # the hub's helm-controller installs through it

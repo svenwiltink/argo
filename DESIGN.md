@@ -62,21 +62,24 @@ fluxcd-v3/
         ├── base.yaml / apps.yaml / spokes.yaml     layer CRs (the root build)
         ├── base/ / apps/                          the hub's own builds
         └── spokes/
-            ├── _profile/     ★ THE SPOKE PLATFORM, DEFINED ONCE:
+            ├── _profile/     ★ THE SPOKE PLATFORM, DEFINED ONCE —
+            │   │                the same four levels as the hub:
             │   ├── crds/       the components' namespace files + the
-            │   │                vendored gateway-api CRDs
-            │   ├── base/       the components' repository/release files
-            │   │                + THE one kind-targeted kubeConfig
-            │   │                injection (secretRef name: spoke-kubeconfig)
-            │   └── components/  the CR layer (gateway/public, selfsigned-ca,
-            │                    vm-stack)
-            └── <spoke>/        per-spoke wiring ONLY (5 small files):
+            │   │                vendored gateway-api CRDs (prune: false)
+            │   ├── base/       the PLATFORM repository/release files
+            │   │                + the kubeConfig injection (prune: false)
+            │   ├── charts/     the ADD-ON repository/release files +
+            │   │                its kubeConfig injection (pruned)
+            │   └── plain/      the add-on plain objects: gateway/public,
+            │                    selfsigned-ca, vm-stack (pruned)
+            └── <spoke>/        per-spoke wiring ONLY (7 small files):
                 ├── namespace.yaml            the hub ns named after the spoke
                 ├── kubeconfig.enc.yaml        sops'd; Secret name: spoke-kubeconfig
-                └── crds-ks / base-ks / components-ks.yaml
+                ├── kustomization.yaml          the wiring assembly
+                └── crds-ks / base-ks / charts-ks / plain-ks.yaml
                                                bare-named KS CRs, paths →
                                                ../_profile/*, ns <spoke>;
-                                               the base KS carries
+                                               the base/charts KSs carry
                                                targetNamespace: <spoke>
 ```
 
@@ -94,15 +97,20 @@ templating. The injection uses a FIXED secret name
 
 ## The levels (per spoke, in its hub namespace)
 
-| Level | Applies | Build | Contents |
-|---|---|---|---|
-| `crds` | spoke (kubeConfig'd) | `_profile/crds` | platform namespaces + vendored CRDs |
-| `base` | HUB (no kubeConfig; `targetNamespace: <spoke>`) | `_profile/base` | the helm objects → ns `<spoke>` on the hub; each HR kubeConfig-injected |
-| `components` | spoke (kubeConfig'd) | `_profile/components` | the operator-served CRs; retry-converges after base's CRDs register |
+| Level | Prune | Applies | Build | Contents |
+|---|---|---|---|---|
+| `crds` | false | spoke (kubeConfig'd) | `_profile/crds` | platform namespaces + vendored CRDs |
+| `base` | false | HUB (`targetNamespace: <spoke>`) | `_profile/base` | the PLATFORM helm objects; each HR kubeConfig-injected |
+| `charts` | true | HUB (`targetNamespace: <spoke>`) | `_profile/charts` | the ADD-ON helm objects; each HR kubeConfig-injected |
+| `plain` | true | spoke (kubeConfig'd) | `_profile/plain` | the add-on plain objects + CRs; retry-converges after base/charts register |
 
-ALL spoke layers `prune: false`: no hub-side event can ever delete
-spoke state (proven through four v2 restructures — zero spoke
-churn every time). Decommission is a documented manual procedure.
+The platform pair is `prune: false`: no hub-side event can ever
+delete the platform on a spoke (proven through four v2
+restructures — zero spoke churn every time). The add-on pair is
+`prune: true`: git is the source of truth for what a spoke opted
+in. Either way a deleted KS leaves its objects in place (flux
+prunes on reconcile, not on KS deletion); decommission is a
+documented manual procedure.
 
 ## The rules v3 encodes
 

@@ -27,22 +27,28 @@ them.
 
 ### The Kustomization layers
 
-Three Kustomizations per cluster (plus `spokes` on the hub), one job
-each:
+Five Kustomizations per cluster (plus `spokes` on the hub), one job
+each — the SAME four levels on the hub and in the spoke profile:
 
 | Kustomization | Declared where | Path | Prune | Decryption | Owns |
 |---|---|---|---|---|---|
 | `flux-system` (root) | the FluxInstance `spec.sync` — operator-generated | `clusters/<name>` | `true` | via the FluxInstance `kustomize.patches` (inert — no encrypted files ride the root build) | ONLY the layer CRs — a pure router |
-| `base` | `clusters/<name>/base.yaml` | `clusters/<name>/base` | **`false`** | `sops-age` | the platform INSTALLS: the mandatory base build + the operator installs (installs only — the cold-boot rule) |
-| `apps` | `clusters/<name>/apps.yaml` | `clusters/<name>/apps` | **`false`** | `sops-age` | the CR layer: everything whose kind an installed operator serves (the gateway profile, issuers, the VM stack, the app objects + their `.enc.yaml`) |
-| `spokes` (hub only) | `clusters/k8x0t/spokes.yaml` | `clusters/k8x0t/spokes` | **`false`** | `sops-age` | the hub-spoke wiring: per-spoke hub namespace + sops'd kubeconfig + the spoke's layer KSs |
+| `crds` | `clusters/<name>/crds.yaml` | `clusters/<name>/crds` | **`false`** | — | the platform prerequisites: every namespace (the components' namespace.yaml picks) + the vendored gateway-api CRDs |
+| `base` | `clusters/<name>/base.yaml` | `clusters/<name>/base` | **`false`** | — | the platform HELM (mesh, cert-manager): the repository/release picks, installs only — the cold-boot rule |
+| `charts` | `clusters/<name>/charts.yaml` | `clusters/<name>/charts` | **`true`** | `sops-age` | the ADD-ON HELM: the opt-in charts (vm-operator, kiali-operator on the hub) — git is the source of truth |
+| `plain` | `clusters/<name>/plain.yaml` | `clusters/<name>/plain` | **`true`** | `sops-age` | the ADD-ON PLAIN objects: everything whose kind an installed chart serves (the gateway profile, issuers, the VM stack, the app objects + their `.enc.yaml`) |
+| `spokes` (hub only) | `clusters/k8x0t/spokes.yaml` | `clusters/k8x0t/spokes` | **`false`** | `sops-age` | the hub-spoke wiring: per-spoke hub namespace + sops'd kubeconfig + the spoke's four layer KSs |
 
-- **`base` is prune-protected on purpose**: a root-KS event (deletion,
-  a bad transition, a self-prune accident) can never cascade into
-  istio or the CRDs — a `prune: false` Kustomization's deletion
+- **The platform pair (`crds`, `base`) is prune-protected on
+  purpose**: a root-KS event (deletion, a bad transition, a
+  self-prune accident) can never cascade into the namespaces, the
+  CRDs or the mesh — a `prune: false` Kustomization's deletion
   leaves its objects in place (live-proven; see RUNBOOK §8). The
-  flip side: an object *removed* from the base build is NOT
-  auto-pruned — clean it up manually.
+  add-on pair (`charts`, `plain`) is `prune: true` — git is the
+  source of truth for what a cluster opted in; dropping an add-on
+  from git removes it from the cluster. The flip side: an object
+  *removed* from crds/base is NOT auto-pruned — clean it up
+  manually.
 - The root build carries ONLY the layer CRs — no objects of its
   own, nothing to double-manage. Neither layer's path contains
   its own CR (no self-inclusion, no transition hazards).
@@ -75,20 +81,24 @@ hub-spoke shape (upstream: `fluxcd/flux2-hub-spoke-example`):
     (no-ops on the hub, load-bearing for spokes). The only per-spoke
     patch left is the kubeConfig injection.
 - The spoke platform is **defined once** — the shared profile
-  (`clusters/k8x0t/spokes/_profile/{crds,base,components}`): the
-  class-pure builds (namespaces + vendored CRDs; the helm files; the
-  CR layer), their file-pick lists, and the kind-targeted kubeConfig
-  injection with a FIXED secret name (the per-spoke namespace
-  disambiguates). A platform change flows to every spoke with one
-  edit.
-- **All spoke KSs are `prune: false`**: no hub-side event can ever
-  delete anything on a spoke; decommissioning is a manual procedure
-  (RUNBOOK §10).
+  (`clusters/k8x0t/spokes/_profile/{crds,base,charts,plain}`), the
+  SAME four levels with the SAME prune semantics as the hub: the
+  class-pure builds, their file-pick lists, and the kind-targeted
+  kubeConfig injections (base + charts) with a FIXED secret name
+  (the per-spoke namespace disambiguates). A platform change flows
+  to every spoke with one edit.
+- **The spoke's platform KSs (`crds`, `base`) are `prune: false`**:
+  no hub-side event can ever delete the platform on a spoke. The
+  add-on KSs (`charts`, `plain`) are `prune: true` — git is the
+  source of truth for a spoke's add-ons. Either way a DELETED KS
+  leaves its objects in place (flux prunes on reconcile, not on KS
+  deletion); decommissioning is a manual procedure (RUNBOOK §10).
 - Adding a spoke = create the cluster, sops its kubeconfig into the
-  wiring (5 small files, KS paths → the shared profile), push. ZERO
-  imperative steps on the spoke itself. A spoke needing different
-  content gets thin per-spoke builds that include the profile and
-  override (RUNBOOK §10).
+  wiring (the hub ns, the sops'd kubeconfig, the assembly, four KS
+  CRs pointing at the shared profile), push. ZERO imperative steps
+  on the spoke itself. A spoke needing different content gets thin
+  per-spoke builds that include the profile and override (RUNBOOK
+  §10).
 - Alternatives ruled out empirically (RUNBOOK §9): a per-spoke
   FluxInstance (the operator watches only its RUNTIME_NAMESPACE),
   and a second operator (its instance finalizer deletes the
@@ -144,26 +154,33 @@ fluxcd-v2/
 │                               SA/Role/Binding, Service, Deployment,
 │                               empty-chains config)
 └── clusters/
-    └── k8x0t/                  the HUB: the root build =
-        │                       base.yaml + apps.yaml + spokes.yaml
-        ├── base/ apps/         its own layers
+    └── k8x0t/                  the HUB: the root build = crds.yaml +
+        │                       base.yaml + charts.yaml + plain.yaml +
+        │                       spokes.yaml
+        ├── crds/ base/         the FOUR levels (the ns picks + CRDs;
+        │   charts/ plain/      the platform helm; the add-on helm; the
+        │                       add-on plain + the app objects)
         └── spokes/
-            ├── _profile/       ★ THE SPOKE PLATFORM, defined once:
-            │   ├── crds/       namespaces + vendored CRDs (kubeConfig'd)
-            │   ├── base/       the helm files + the kubeConfig injection
-            │   │                (hub-side; targetNamespace-placed)
-            │   └── components/  the CR layer (kubeConfig'd)
-            └── k8x0s/          one spoke = 5 wiring files (the hub ns,
+            ├── _profile/       ★ THE SPOKE PLATFORM, defined once —
+            │   ├── crds/       namespaces + vendored CRDs (kubeConfig'd,
+            │   │                prune: false)
+            │   ├── base/       the platform helm + the kubeConfig
+            │   │                injection (hub-side; prune: false)
+            │   ├── charts/     the add-on helm + its injection
+            │   │                (hub-side; pruned)
+            │   └── plain/      the add-on plain objects (kubeConfig'd;
+            │                    pruned)
+            └── k8x0s/          one spoke = 7 wiring files (the hub ns,
                                 the sops'd kubeconfig (spoke-kubeconfig),
-                                3 KS CRs → ../_profile/*)
+                                the assembly, 4 KS CRs → ../_profile/*)
 ```
 
 ## Component catalog
 
 **Ships on every cluster (`base/`)**: the istio ambient mesh, the
-gateway-api CRDs, cert-manager + the LE ClusterIssuer. Three
-components, each included DIRECTLY by a cluster's base build (no
-top-level assembly).
+gateway-api CRDs, cert-manager. Three components, each included
+DIRECTLY by a cluster's crds/base builds (no top-level assembly;
+the LE ClusterIssuer is an add-on component — the `plain` level).
 
 **Opt-in (`components/`)**: the gateway profiles (public/private),
 victoriametrics, kiali-operator, flux-web, authservice, the
@@ -175,16 +192,19 @@ without a CR; no gate without authservice). **Keycloak is never
 shipped** — the apps authenticate against the fleet's existing
 keycloak (an external IdP).
 
-On k8x0t (the hub): the base layer opts into `gateway/public` +
-`acme-solver` (it issues via Let's Encrypt); the apps layer opts
-into `victoriametrics` + `kiali-operator` + `flux-web` and carries
-the kiali + flux-web app objects. `clusters/test` (KIND,
-self-signed CA): the base layer opts into `gateway/public` +
-`selfsigned-ca`, no acme-solver, no calico needed. On the **spokes** (k8x0s is the first): the shared profile carries
-the platform — crds = the namespace files + the vendored gateway-api
-CRDs; base = the repository/release files (hub-side HRs,
-kubeConfig-patched); components = `gateway/public` + `selfsigned-ca`
-+ `vm-stack` (no kiali/flux-web on spokes — no keycloak clients).
+On k8x0t (the hub): crds = the platform namespaces + the vendored
+gateway-api CRDs; base = the platform helm (mesh, cert-manager);
+charts = `vm-operator` + `kiali-operator`; plain = `gateway/public`
++ `issuer-letsencrypt` + `acme-solver` (it issues via Let's Encrypt)
++ `vm-stack` + `flux-web` + the kiali and flux-web app objects (with
+their SOPS secrets). `clusters/test` (KIND, self-signed CA): the
+same levels with `selfsigned-ca` instead of the LE pieces. On the
+**spokes** (k8x0s is the first): the shared profile carries the
+standard set — crds = the namespace files + the vendored gateway-api
+CRDs; base = the platform repository/release files (hub-side HRs,
+kubeConfig-injected); charts = `vm-operator`; plain =
+`gateway/public` + `selfsigned-ca` + `vm-stack` (no kiali/flux-web
+on spokes — no keycloak clients).
 
 **Prerequisites (imperative, per cluster — RUNBOOK §1–4)**: for LE
 clusters calico >= 3.32 (the ACME-solver CNP); the flux-operator
@@ -226,8 +246,16 @@ credential is the kubeconfig, sops'd hub-side (RUNBOOK §10).
   added to a component needs its line in the profile — the opt-in
   rule, at file granularity). `make spoke-class-check` FAILS the
   build if helm kinds appear in a spoke-targeted profile (the
-  dry-run wall) or a Namespace appears in the hub-side one (the
-  same-object wall).
+  dry-run wall), a Namespace appears in a hub-side one (the
+  same-object wall), or a hub-side profile carries a kind outside
+  the allowlist (HelmRelease, HelmRepository, ConfigMap, Secret).
+- **Mixed components route BY FILE** (helm + standard objects is the
+  expected case — istio is already mixed): helm files and
+  release-consumed config (`valuesFrom` — resolved hub-side) → the
+  helm level they serve (`base` platform / `charts` add-on);
+  spoke-consumed plain objects → `crds` (pre-install: namespaces,
+  CRDs, config the chart's pods read at start) or `plain`
+  (post-operator: workloads, CRs, post-install config).
 
 The full lessons → rules table lives in RUNBOOK §9.
 

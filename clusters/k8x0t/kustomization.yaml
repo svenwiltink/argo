@@ -1,31 +1,26 @@
 # THE CLUSTER BUILD for k8x0t — applied by the operator-generated
 # root Kustomization (the FluxInstance spec.sync pair). It carries
-# the cluster's OWN layer only: the base layer's flux wiring
-# (base-ks.yaml — the git-declared `base` Kustomization, prune:
-# false, so the platform can never be nuked by a root-KS event),
-# the opted-in components, this cluster's app objects, and
-# gateway-policies.yaml. The five base components themselves
-# (istio, the gateway-api CRDs, cert-manager, the gateway, the
-# acme-solver) apply through the `base` Kustomization instead —
-# clusters/k8x0t/base/. The apps' encrypted files decrypt via the
-# root Kustomization's spec.decryption (the FluxInstance's
-# kustomize.patches). No levels, no dependency chain: CRD-before-CR
-# ordering converges via flux's unknown-kind retries, HelmRelease
-# ordering lives inside helm-controller.
+# ONLY the layer CRs — a pure router, no objects of its own, no
+# level's path contains its own CR. The four levels mirror the
+# spoke profile's (crds / base / charts / plain — the platform
+# pair prune-protected, the add-on pair pruned), plus the hub-spoke
+# wiring layer. No dependency chain: CRD-before-CR ordering
+# converges via flux's unknown-kind retries; HelmRelease ordering
+# lives inside helm-controller.
 #
-# k8x0t's kiali + flux-web authenticate against the EXISTING keycloak
-# at keycloak.banaan.svenwiltink.nl (realm k8xq5) — an external IdP;
-# this repo ships no keycloak of its own.
-# The authservice gate is PARKED (enable via _template/apps/authservice
-# + components/authservice when the first gated app lands).
+# k8x0t's kiali + flux-web authenticate against the EXISTING
+# keycloak at keycloak.banaan.svenwiltink.nl (realm k8xq5) — an
+# external IdP; this repo ships no keycloak of its own. The
+# authservice gate is PARKED (enable via components/authservice +
+# plain/authservice when the first gated app lands).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # --- the platform layer's flux wiring: the prune-protected base
-  #     Kustomization (the five components + the LB range patch
-  #     ride clusters/k8x0t/base/) ---
+  # --- the platform pair (prune: false) ---
+  - crds.yaml
   - base.yaml
-  - apps.yaml
-  # --- the hub-spoke wiring layer (the per-spoke kubeConfig'd
-  #     Kustomizations + their sops'd kubeconfigs) ---
+  # --- the add-on pair (prune: true) ---
+  - charts.yaml
+  - plain.yaml
+  # --- the hub-spoke wiring layer (prune: false) ---
   - spokes.yaml

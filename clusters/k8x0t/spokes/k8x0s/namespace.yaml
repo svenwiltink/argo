@@ -1,7 +1,8 @@
-# The spoke's namespace ON THE HUB — the kustomizations, the
-# kubeconfig secret and the hub-side HelmRelease objects all live
-# here (the canonical hub-spoke shape: the ns is named after the
-# spoke).
+# k8x0s — the hub-side wiring of one spoke. SEVEN files, no content:
+# the KS paths point at the shared profile (the spoke platform,
+# defined once). The per-spoke values all live HERE: the namespace,
+# the sops'd kubeconfig, and the KS CRs' namespace/targetNamespace/
+# kubeConfig fields.
 apiVersion: v1
 kind: Namespace
 metadata:

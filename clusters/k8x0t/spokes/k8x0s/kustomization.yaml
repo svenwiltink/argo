@@ -1,6 +1,7 @@
-# k8x0s's wiring assembly: the hub ns + the sops'd kubeconfig + the
-# three layer KS CRs (paths → the shared _profile). The kubeconfig
-# decrypts in-flight via the spokes layer's sops-age (flux-system).
+# k8x0s's wiring assembly: the hub ns + the sops'd kubeconfig +
+# the four layer KS CRs (paths → the shared _profile; crds + base
+# prune-protected, charts + plain pruned). The kubeconfig decrypts
+# in-flight via the spokes layer's sops-age (flux-system).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -8,4 +9,5 @@ resources:
   - kubeconfig.enc.yaml
   - crds-ks.yaml
   - base-ks.yaml
-  - components-ks.yaml
+  - charts-ks.yaml
+  - plain-ks.yaml
