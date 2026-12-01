@@ -150,6 +150,10 @@ fluxcd-v2/
 │   ├── flux-web/               flux-web-admins CRB + the :9080
 │   │                           NetworkPolicy; exposure + the SOPS'd
 │   │                           web-config Secret are per-cluster
+│   ├── kiali-remote/           the Kiali remote-cluster reader RBAC
+│   │                           (vendored, view-only) — rides every
+│   │                           spoke's plain; the hub Kiali's
+│   │                           fleet-wide read access (RUNBOOK §12)
 │   └── authservice/            the gate machinery (Namespace,
 │                               SA/Role/Binding, Service, Deployment,
 │                               empty-chains config)
@@ -185,12 +189,20 @@ the LE ClusterIssuer is an add-on component — the `plain` level).
 **Opt-in (`components/`)**: the gateway profiles (public/private),
 victoriametrics, kiali-operator, flux-web, authservice, the
 ACME-solver CNP (LE clusters only — they carry the calico >= 3.32
-prerequisite), and the selfsigned-ca chain (test + no-calico
-clusters). A cluster's layer builds include exactly what it runs; a
-component not listed does not exist there (kiali's operator idles
-without a CR; no gate without authservice). **Keycloak is never
-shipped** — the apps authenticate against the fleet's existing
-keycloak (an external IdP).
+prerequisite), the selfsigned-ca chain (test + no-calico clusters),
+and kiali-remote (the fleet observability reader — see below). A
+cluster's layer builds include exactly what it runs; a component
+not listed does not exist there (kiali's operator idles without a
+CR; no gate without authservice). **Keycloak is never shipped** —
+the apps authenticate against the fleet's existing keycloak (an
+external IdP).
+
+**Fleet observability** (RUNBOOK §12): the hub Kiali observes every
+spoke — disjoint meshes, zero coupling: the reader RBAC on each
+spoke (kiali-remote via the profile), the sops'd
+kiali-multi-cluster-secret on the hub, and each spoke's vmagent
+dual-writing to the hub relay LB with `cluster=<spoke>` external
+labels — the hub vmsingle is Kiali's single fleet-wide endpoint.
 
 On k8x0t (the hub): crds = the platform namespaces + the vendored
 gateway-api CRDs; base = the platform helm (mesh, cert-manager);

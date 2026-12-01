@@ -518,4 +518,46 @@ FluxInstance needed NO re-pointing at all. One `git push --force`
   `spoke-kubeconfig`).
 - v2 is archived locally: ~/code/k8s/fluxcd-v2, tagged `v2-final`
   (ca44340). The remote now serves v3 only.
+## 12. Fleet observability — the Kiali multi-cluster view (disjoint meshes)
 
+The hub Kiali (kiali.k8x0t.svenwiltink.nl) observes every spoke
+alongside the hub — WITHOUT any mesh coupling: the meshes stay
+disjoint (no shared CA, no east-west, no cross-cluster routing);
+only API reads + telemetry cross the boundary. Three pieces, all
+riding the four-level model:
+
+- **Reader RBAC** (spoke-side, the profile's `plain` via
+  `components/kiali-remote`): the vendored kiali-server-chart
+  view-only SA + ClusterRole + binding — every standard spoke
+  accepts the hub Kiali's read-only API access.
+- **The kubeconfig** (hub-side, `plain/kiali/`): the
+  `kiali-multi-cluster-secret` (sops'd), stringData keyed by the
+  cluster name, TokenRequest-minted 365d exactly like the spoke
+  kubeconfigs — ROTATE the same way (§10-style) before it expires.
+  The kiali operator auto-detects the secret (name + label) and
+  restarts the server on change.
+- **The telemetry relay**: each spoke's vmagent DUAL-writes to the
+  hub relay LB (`plain/relay/` on the hub, source-ranged to the SNAT
+  pool), every series stamped `cluster=<spoke>` via
+  `spec.externalLabels` (the per-spoke plain-ks patch). The hub
+  vmsingle is then Kiali's single fleet-wide metrics endpoint — the
+  local store stays filled (the spoke keeps working standalone).
+
+Live-proven (2026-12-01): kiali 2.35 discovered `k8x0s
+Accessible=true` + `k8x0t IsKialiHome=true`, health refreshing
+across both clusters; the spoke's istio_tcp series on the hub
+vmsingle cluster-labeled, zero remote-write errors; spoke→relay
+answers in ~20ms.
+
+Caveats (accepted):
+- The relay LB is semi-public if the TransIP CCM ignores
+  `loadBalancerSourceRanges` (the production shape: a gateway route
+  + auth).
+- vmsingle has two selecting services now (ClusterIP + relay) —
+  kiali logs a cosmetic waypoint-capture warning for that workload.
+- The MESH page renders both clusters' control planes (each istiod
+  its own — a fair picture of two independent meshes); the unified
+  mesh map is an istio-multi-cluster feature deliberately not built.
+- The vm-operator DROPS unknown per-remoteWrite fields silently
+  (lax CRD, strict Go API — live-proven with per-target
+  `relabelConfigs`): use `spec.externalLabels`.
