@@ -30,21 +30,23 @@ def main() -> int:
     doc = json.loads(raw)
     spec = doc["spec"]
     resources = spec["resources"]
-    # the inputs are the SPOKE DIRS: the ArtifactGenerator scans
-    # spokes/clusters/{name} (the same set), the provider exports
-    # name=<spoke> per dir. A dir without an aggregation
-    # kustomization.yaml would break the glob include — fail here.
+    # THE DRIFT WALL: spec.inputs (the fleet list) and the spoke
+    # DIRS must agree in BOTH directions — a dir without a list
+    # entry never gets wired; a list entry without a dir fails the
+    # RS's path resolution at reconcile time.
     import glob
 
-    inputs = []
-    for d in sorted(glob.glob("spokes/clusters/*/")):
-        name = d.rstrip("/").split("/")[-1]
-        if not glob.glob(d + "kustomization.yaml"):
-            print(f"RS-RENDER FAILED: {d} has no aggregation kustomization.yaml")
-            return 1
-        inputs.append({"name": name})
+    inputs = spec.get("inputs", [])
+    dirs = {d.rstrip("/").split("/")[-1] for d in glob.glob("spokes/clusters/*/")}
+    listed = {i["name"] for i in inputs}
+    for n in sorted(dirs - listed):
+        print(f"RS-RENDER FAILED: spokes/clusters/{n}/ exists but is NOT in the RS inputs list")
+        return 1
+    for n in sorted(listed - dirs):
+        print(f"RS-RENDER FAILED: RS input {n} has no spokes/clusters/{n}/ dir")
+        return 1
     if not inputs:
-        print("RS-RENDER FAILED: no spoke dirs found under spokes/clusters/")
+        print("RS-RENDER FAILED: the RS inputs list is empty")
         return 1
     tmpl_count = len(resources)
     marker = re.compile(r"<<\s*inputs\.(\w+)\s*>>")

@@ -29,15 +29,16 @@ spec:
   # spoke-wiring (one per spoke dir, type Static, carrying the spoke's
   # name) — onboarding a spoke never touches this template; removing
   # a provider GCs that spoke's rendered wiring.
-  inputsFrom:
-    # the fleet provider: it collects the ExternalArtifacts the
-    # ArtifactGenerator (spokes/artifact-generator.yaml) derives from
-    # the spokes/clusters/ DIRECTORY TREE — one artifact (labeled
-    # name=<spoke>) per spoke dir. Adding a spoke = adding a dir;
-    # the whole chain (AG scan -> provider export -> this render)
-    # discovers it. Removing the dir GCs the artifact, the input,
-    # and the rendered wiring.
-    - name: spokes
+  inputs:
+    # THE FLEET LIST — one entry per spoke. Onboarding = the dir
+    # under spokes/clusters/ + one line here (make check FAILS if
+    # the list and the tree disagree — the drift wall that
+    # replaced the generator experiment); decommissioning = the
+    # reverse, and the RS garbage-collects exactly that input's
+    # rendered wiring. The input identity is this entry's map:
+    # it changes only on a spoke rename or an input-source swap
+    # (RUNBOOK §13 — the suspend-first recipe for those).
+    - name: k8x0s
   resources:
     # ---- the identity (applied FIRST: the namespace renders as a
     # plain object — no chicken-and-egg with the KSs that live in

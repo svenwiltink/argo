@@ -26,34 +26,31 @@ The root build (`hub/`) carries ONLY the layer CRs; the hub's levels
 are `crds`/`base`/`charts`/`plain` (same semantics), plus the
 `spokes` layer (the wiring chain — below).
 
-## The wiring chain — ArtifactGenerator → provider → ResourceSet
+## The wiring — ONE ResourceSet, the fleet list inside it
 
-Three objects in `spokes/`, NOTHING per-spoke:
+`spokes/resourceset.yaml` is the whole wiring: `spec.inputs` carries
+ONE ENTRY PER SPOKE (the fleet list), and per input the template
+renders SIX objects — the hub Namespace (a plain object — no
+chicken-and-egg), the `identity` KS (flux-system; decrypts the
+credential into the namespace), and the four layer KSs. The template
+carries ONLY per-input values (namespaces, targetNamespace, the istio
+clusterName JSON-patches, the charts injection).
 
-1. **`artifact-generator.yaml`** — the `source-watcher` (an extra
-   FluxInstance component) decomposes the repo:
-   `pathPattern: "@fleet/spokes/clusters/{name}"` turns every spoke
-   dir into ONE ExternalArtifact, auto-labeled `name=<spoke>` +
-   `fleet.transip.dev/spoke=true` (commonMetadata).
-2. **`input-provider.yaml`** — ONE fleet ResourceSetInputProvider
-   (type `ExternalArtifact`) selects the artifacts by that label and
-   exports one input per artifact (the labels at the root, plus
-   `id`/`name`/`namespace`/`revision`).
-3. **`resourceset.yaml`** — the opinionated template;
-   `inputsFrom: spokes`. Per input it renders SIX objects: the hub
-   Namespace (a plain object — no chicken-and-egg), the `identity`
-   KS (flux-system; decrypts the credential into the namespace), and
-   the four layer KSs. The template carries ONLY per-input values
-   (namespaces, targetNamespace, the istio clusterName
-   JSON-patches, the charts injection).
+Onboarding = the spoke's dir under `spokes/clusters/<name>/` + one
+line in the list; decommission = the reverse — the RS garbage-collects
+exactly that input's rendered wiring (probe-proven: the other spokes
+survive). `make check` FAILS if the list and the directory tree
+disagree in either direction (the drift wall). The input identity is
+the entry's map: a spoke rename or an input-source swap re-identifies
+it and churns the add-on layer once — follow the suspend-first recipe
+(RUNBOOK §13) to make even that zero-churn.
 
-**Identity is stable** (probe-proven): the input `id` is
-`adler32("<ns>/<artifact-name>")` — derived from the artifact's
-name, NOT its revision. Spoke CONTENT changes re-digest the artifact
-but never re-identify the input: the wiring is untouched. Only
-creating/removing a spoke dir changes wiring. Adding a spoke =
-`mkdir spokes/clusters/<name>` + the sops'd kubeconfig; onboarding
-and decommission are both pure git (RUNBOOK §10).
+(A generator-driven variant — the `source-watcher` component scanning
+`spokes/clusters/` into labeled ExternalArtifacts feeding ONE fleet
+provider — ran live for a day and was REMOVED by call: its artifacts
+were fingerprints nothing consumed, and the automation it bought
+(mkdir-only onboarding) was not worth a dedicated controller on the
+hub. The full ledger + the probe evidence: RUNBOOK §13.)
 
 ## The tree
 
@@ -76,9 +73,7 @@ fluxcd-v3/
 │   │                           objects (kiali, flux-web, relay)
 │   └── kustomization.yaml      the root build: the layer CRs
 └── spokes/
-    ├── artifact-generator.yaml ★ the scanner (above)
-    ├── input-provider.yaml     ★ the fleet provider (above)
-    ├── resourceset.yaml         ★ the template (above)
+    ├── resourceset.yaml         ★ THE wiring: the fleet list + the template
     ├── platform/               the shared spoke-side platform build
     │                           (namespaces + vendored CRDs + the
     │                           kiali reader; kubeConfig'd)

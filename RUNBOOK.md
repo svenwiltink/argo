@@ -603,30 +603,45 @@ Caveats (accepted):
   (lax CRD, strict Go API — live-proven with per-target
   `relabelConfigs`): use `spec.externalLabels`.
 
-## 13. The input chain — ArtifactGenerator → provider → ResourceSet
+## 13. The wiring inputs — the fleet list (and the generator ledger)
 
-Registration is the directory tree; three objects in `spokes/`,
-nothing per-spoke:
+`spokes/resourceset.yaml` carries `spec.inputs` — ONE ENTRY PER
+SPOKE. The list and `spokes/clusters/*/` must agree in BOTH
+directions (`make check`'s drift wall). Onboarding = the dir + one
+line; decommission = the reverse (the RS GCs exactly that input's
+objects — probe-proven). The input identity is the ENTRY'S MAP: a
+spoke rename or an input-source swap re-identifies the input → the
+RS GCs and re-renders that spoke → the prune:true KSs' deletion
+finalizers PRUNE their inventories (the add-ons churn once and
+self-heal from git; the platform pair is immune). The ZERO-CHURN
+recipe for such a swap (suspend-first, live-proven 2026-12-01):
+SUSPEND the prune:true KSs (a suspended KS never reconciles, so a
+source revision bump cannot re-add the finalizer) → strip their
+finalizers → swap → the RS GC deletes them WITHOUT pruning → the
+new KSs SSA-adopt the live add-ons. The RS also re-creates the hub
+Namespace + the credential secret in the same re-render (a brief
+credential gap, self-healed in seconds — the spoke's workloads
+never notice).
 
-1. **`artifact-generator.yaml`** — the `source-watcher` (an EXTRA
-   FluxInstance component — `spec.components` patched live on the
-   hub's FI; the FI is bootstrapped OUTSIDE git, so the component
-   list is a manual-patch surface) decomposes the repo:
-   `pathPattern: "@fleet/spokes/clusters/{name}"` generates ONE
-   ExternalArtifact per spoke dir, auto-labeled `name=<spoke>` +
-   `fleet.transip.dev/spoke=true` (the AG's commonMetadata) +
-   `app.kubernetes.io/managed-by: source-watcher`. Content-
-   addressed: an unrelated repo change does not even re-digest a
-   spoke's artifact; a spoke-dir change re-digests only that
-   spoke's.
-2. **`input-provider.yaml`** — ONE fleet ResourceSetInputProvider,
-   `type: ExternalArtifact`, `selectors: matchLabels
-   fleet.transip.dev/spoke=true`. Exports one input per artifact:
-   the artifact's labels at the input root + `id`/`name`/
-   `namespace`/`revision`.
-3. **`resourceset.yaml`** — `inputsFrom: spokes`. Renders SIX
-   objects per input (the Namespace, the `identity` KS, the four
-   layer KSs); the template carries ONLY per-input values.
+### The generator experiment (REMOVED 2026-12-01, by call)
+
+The `source-watcher` FI component + an ArtifactGenerator
+(`pathPattern: "@fleet/spokes/clusters/{name}"` — one labeled
+ExternalArtifact per spoke dir) + ONE ExternalArtifact-type
+provider fed the RS. What it bought: mkdir-only onboarding +
+fully git-native decommission (the AG GC'd its artifacts).
+What it cost: a dedicated controller on the hub, two extra object
+types in the wiring chain, artifact storage churn — and the
+artifacts themselves were FINGERPRINTS NOTHING CONSUMED (the KSs
+read the repo by path; the RS consumed existence + labels only;
+the copy was reduced to one manifest before the removal). Probe
+evidence it leavee behind: the AG is content-addressed (an
+unrelated repo change re-digests nothing; a spoke-dir change
+re-digests only that spoke); the AG-chain input id was
+`adler32("<ns>/<artifact-name>")` — stable across revisions.
+kustomize v5.8.3 does NOT glob resource paths (directory or file
+globs — `evalsymlink failure on '*'`): the dir-driven include had
+to ride the RS render, never a kustomization.
 
 ### Identity + churn (probe-proven 2026-12-01)
 
