@@ -1,0 +1,24 @@
+# THE KIALI-REMOTE ARTIFACT — the source-watcher COMPOSES the hub
+# reader RBAC (components/kiali-remote: the view-only SA + role
+# every spoke must accept) into ONE ExternalArtifact. The RS-rendered
+# kiali-remote KS on every spoke sources the ARTIFACT directly
+# (sourceRef: kind ExternalArtifact — the gitless consumer): the
+# reader RBAC reconciles on a spoke only when its CONTENT digest
+# changes, decoupled from the repo's every-push platform applies.
+# (The retired input-discovery use of an AG fed a provider; this is
+# the composition use — no provider, no inputs, just content.)
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: kiali-remote
+  namespace: flux-system
+spec:
+  sources:
+    - alias: fleet
+      kind: GitRepository
+      name: flux-system
+  artifacts:
+    - name: kiali-remote
+      copy:
+        - from: "@fleet/components/kiali-remote/**"
+          to: "@artifact/"

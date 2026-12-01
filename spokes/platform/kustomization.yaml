@@ -1,10 +1,13 @@
 # THE SPOKE-SIDE PLATFORM — applied to every spoke by the platform
 # KS (rendered by the ResourceSet): the namespaces (the platform
 # helm creates its releases into them), the vendored gateway-api
-# CRDs, the kiali remote-cluster reader, and the ztunnel relay (the
-# spoke's ONLY telemetry: the ambient L4 series, remote-written to
-# the hub — RUNBOOK §12). Plain objects only — the RS's platform
-# helm installs everything else.
+# CRDs, and the ztunnel relay (the spoke's ONLY telemetry: the
+# ambient L4 series, remote-written to the hub — RUNBOOK §12).
+# The kiali reader RBAC LEFT this build: it rides the RS-rendered
+# kiali-remote KS, sourced from the AG-composed artifact
+# (spokes/artifact-generator.yaml) — content-addressed, reconciling
+# per spoke only when the RBAC itself changes. Plain objects only —
+# the RS's platform helm installs everything else.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -12,5 +15,4 @@ resources:
   - ../../base/cert-manager/namespace.yaml
   - ../../base/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds
-  - ../../components/kiali-remote
   - ../../components/ztunnel-relay
