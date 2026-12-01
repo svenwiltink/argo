@@ -21,6 +21,11 @@ spec:
         kind: HelmRepository
         name: skyhook
   values:
+    # radar's own host guard (anonymous mode answers localhost/hosts
+    # in this list only — live-proven: without it every request 403s
+    # with the app's own JSON error)
+    allowedHosts:
+      - radar.k8x0t.svenwiltink.nl
     rbac:
       # NO writes, NO exec, NO logs, NO secret values, NO traffic:
       # a read-only GitOps window
