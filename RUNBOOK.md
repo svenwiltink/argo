@@ -538,10 +538,15 @@ riding the four-level model:
   restarts the server on change.
 - **The telemetry relay**: each spoke's vmagent DUAL-writes to the
   hub relay LB (`plain/relay/` on the hub, source-ranged to the SNAT
-  pool), every series stamped `cluster=<spoke>` via
-  `spec.externalLabels` (the per-spoke plain-ks patch). The hub
-  vmsingle is then Kiali's single fleet-wide metrics endpoint — the
-  local store stays filled (the spoke keeps working standalone).
+  pool), every series stamped `cluster=<name>` via
+  `spec.externalLabels` (the per-cluster plain-ks patch — the HUB
+  stamps itself the same way via clusters/k8x0t/plain.yaml; kiali's
+  graph attributes nodes by the telemetry cluster label, so EVERY
+  cluster must stamp: an unlabeled cluster cannot be boxed or
+  filtered in the graph's Display menu → Cluster Boxes, or via
+  find/hide `cluster = <name>` expressions). The hub vmsingle is
+  then Kiali's single fleet-wide metrics endpoint — the local store
+  stays filled (the spoke keeps working standalone).
 
 Live-proven (2026-12-01): kiali 2.35 discovered `k8x0s
 Accessible=true` + `k8x0t IsKialiHome=true`, health refreshing
