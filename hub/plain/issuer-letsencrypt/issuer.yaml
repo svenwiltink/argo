@@ -20,6 +20,11 @@ spec:
       - http01:
           gatewayHTTPRoute:
             parentRefs:
-              - name: public
+              # THE LIVE GATEWAY'S NAME (istio-public — the issuer
+              # once pointed at a `public` that no longer existed:
+              # every solver route attached to NOTHING (parents: []),
+              # the :80 redirect won, and ACME orders pended forever;
+              # caught live by radar's first cert, 2026-12-01)
+              - name: istio-public
                 namespace: istio-ingress
                 kind: Gateway
