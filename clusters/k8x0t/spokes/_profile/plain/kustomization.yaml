@@ -17,3 +17,6 @@ resources:
   - ../../../../../components/gateway/public
   - ../../../../../components/selfsigned-ca
   - ../../../../../components/vm-stack
+  # the Kiali remote-cluster reader: every standard spoke accepts the
+  # hub Kiali's read-only API access (the meshes stay disjoint)
+  - ../../../../../components/kiali-remote

@@ -1,0 +1,30 @@
+# The telemetry relay: the ONE hub endpoint a spoke writes to. A
+# LoadBalancer in front of vmsingle for the spoke vmagents'
+# remote_write (VM-native aggregation — replaces prometheus
+# federation; the series carry a `cluster` relabel added per spoke on
+# its plain KS). loadBalancerSourceRanges pins ingest to the TransIP
+# edge SNAT pool (89.41.168.0/26) — the pool every spoke's egress
+# presents (the same pool the gateway DENY trusts). PoC-grade caveat:
+# if the TransIP CCM ignores source ranges the port is semi-public;
+# the production shape is a gateway route + auth.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmsingle-relay
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: vmsingle-relay
+    app.kubernetes.io/part-of: telemetry-relay
+spec:
+  type: LoadBalancer
+  loadBalancerSourceRanges:
+    - 89.41.168.0/26
+  selector:
+    app.kubernetes.io/component: monitoring
+    app.kubernetes.io/instance: internalmetrics
+    app.kubernetes.io/name: vmsingle
+    managed-by: vm-operator
+  ports:
+    - name: http
+      port: 8429
+      targetPort: 8429

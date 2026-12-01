@@ -14,6 +14,7 @@ resources:
   - ../../../components/flux-web
   - kiali
   - flux-web
+  - relay
 # No lb-range patch: the component default IS the fleet's verified
 # TransIP edge pool (89.41.168.0/26) — an infra property, identical
 # for the hub and every spoke. Only a different-edge cluster (KIND)

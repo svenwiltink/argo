@@ -1,0 +1,7 @@
+# Kiali's remote-cluster reader RBAC (see rbac.yaml) — included by a
+# spoke's `plain` level (via the shared profile): plain objects, no
+# chart, no operator on the spoke.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rbac.yaml
