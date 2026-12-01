@@ -1,0 +1,11 @@
+# podinfo via OCI (ghcr). Same-ns sourceRef: on the spoke both land
+# in the spoke's hub-ns together (the KS targetNamespace rewrite).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  type: oci
+  url: ghcr.io/stefanprodan/charts
+  interval: 1h

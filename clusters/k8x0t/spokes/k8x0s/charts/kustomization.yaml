@@ -1,0 +1,21 @@
+# k8x0s's charts OVERRIDE: the standard profile helm set + this
+# spoke's OWN chart (podinfo). The injection patch is kind-targeted
+# and re-declared HERE: the profile's own patch baked into its build
+# does not reach resources added at THIS level (an uninjected HR would
+# install on the HUB — the v2 lesson, in reverse). Idempotent on the
+# profile's HRs (same secretRef).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../_profile/charts
+  - ../../../../../components/podinfo/repository.yaml
+  - ../../../../../components/podinfo/release.yaml
+patches:
+  - target:
+      kind: HelmRelease
+    patch: |
+      - op: add
+        path: /spec/kubeConfig
+        value:
+          secretRef:
+            name: spoke-kubeconfig

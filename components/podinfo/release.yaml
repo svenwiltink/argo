@@ -1,0 +1,23 @@
+# storageNamespace/targetNamespace BAKEN (== the component ns): no-op
+# locally, load-bearing on a spoke — the hub-side object is re-named
+# to the spoke's hub-ns by the KS transformer, and these tell helm
+# where the release actually lives/installs ON THE SPOKE.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  releaseName: podinfo
+  storageNamespace: podinfo
+  targetNamespace: podinfo
+  interval: 10m
+  chart:
+    spec:
+      chart: podinfo
+      version: 6.7.x
+      sourceRef:
+        kind: HelmRepository
+        name: podinfo
+  values:
+    replicaCount: 1

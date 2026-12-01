@@ -104,26 +104,11 @@ spoke-class-check: ## the walls: no helm kinds in spoke-targeted builds; the hub
 	  done; \
 	  exit $$fail
 # THE RESOURCESET RENDER CHECK: substitute the << inputs.* >> template
-# per input and run the SAME walls on the rendered wiring (every
-# object namespaced to its input, no unresolved markers, objects > 0).
-# NON-VACUOUS: the object count is asserted (== the template's
-# resource count) and the count comes from a proven-per-doc yq
-# expression — a merged-doc stream reads as 1 and FAILS the equality.
+# per input and run the SAME walls on the rendered wiring (object
+# count, explicit ns == the input name, no unresolved markers — a
+# missing input field fails HERE, offline, before the operator's hard
+# build error). Implemented in scripts/rs-render.py (shell quoting
+# through make proved too fragile for the multi-field loop).
 .PHONY: rs-render-check
 rs-render-check: ## the ResourceSet template: render per input + explicit-ns walls
-	@fail=0; \
-	tmpl=$$(yq '.spec.resources | length' clusters/k8x0t/spokes/resourceset.yaml); \
-	for name in $$(yq '.spec.inputs[].name' clusters/k8x0t/spokes/resourceset.yaml); do \
-	  out=$$(sed "s/<< inputs.name >>/$$name/g" clusters/k8x0t/spokes/resourceset.yaml \
-	    | yq eval-all '.spec.resources[] | select(.kind != null) | .kind + " ns=" + (.metadata.namespace // "MISSING")'); \
-	  count=$$(printf '%s\n' "$$out" | grep -c . || true); \
-	  unresolved=$$(printf '%s\n' "$$out" | grep -c '<<' || true); \
-	  badns=$$(printf '%s\n' "$$out" | grep -vc "ns=$$name" || true); \
-	  if [ "$$count" != "$$tmpl" ] || [ "$$unresolved" != "0" ] || [ "$$badns" != "0" ]; then \
-	    echo "RS-RENDER FAILED for input $$name: objects=$$count (template=$$tmpl) unresolved=$$unresolved bad-ns=$$badns"; \
-	    printf '%s\n' "$$out" | head -6; fail=1; \
-	  else \
-	    echo "rs-render $$name: $$count objects, all ns=$$name, no unresolved markers"; \
-	  fi; \
-	done; \
-	exit $$fail
+	@python3 scripts/rs-render.py

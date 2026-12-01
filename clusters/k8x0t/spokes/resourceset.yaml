@@ -23,8 +23,18 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: spoke-wiring
+  # EXPLICIT per-input content paths (probe-proven: a missing input
+  # key is a HARD build error — `map has no entry`, surfaced in the
+  # RS status; the `default` function never sees a missing key). So
+  # every input carries all three; a standard spoke points them all
+  # at the shared profile, an override spoke at its own per-spoke
+  # builds. The gate's rs-render-check substitutes + catches a
+  # missing field offline.
   inputs:
     - name: k8x0s
+      crdsPath: ./clusters/k8x0t/spokes/k8x0s/crds
+      chartsPath: ./clusters/k8x0t/spokes/k8x0s/charts
+      plainPath: ./clusters/k8x0t/spokes/_profile/plain
   resources:
     - apiVersion: kustomize.toolkit.fluxcd.io/v1
       kind: Kustomization
@@ -39,7 +49,7 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./clusters/k8x0t/spokes/_profile/crds
+        path: << inputs.crdsPath >>
         prune: false
         kubeConfig:
           secretRef:
@@ -95,7 +105,7 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./clusters/k8x0t/spokes/_profile/charts
+        path: << inputs.chartsPath >>
         prune: true
         targetNamespace: << inputs.name >>
     - apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -111,7 +121,7 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./clusters/k8x0t/spokes/_profile/plain
+        path: << inputs.plainPath >>
         prune: true
         kubeConfig:
           secretRef:

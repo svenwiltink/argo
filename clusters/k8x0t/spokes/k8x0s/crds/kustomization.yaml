@@ -1,0 +1,9 @@
+# k8x0s's crds OVERRIDE: the standard profile prereqs + the pre-install
+# namespace of this spoke's OWN chart (podinfo — spoke-only, so it does
+# NOT ride the shared profile's crds). The KS is still kubeConfig'd —
+# this build applies TO the spoke.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../_profile/crds
+  - ../../../../../components/podinfo/namespace.yaml
