@@ -20,3 +20,31 @@ spec:
     name: flux-system
   path: ./clusters/k8x0t/base
   prune: false
+  patches:
+    # the cluster's identity inside istio: values.global.multiCluster.
+    # clusterName on istiod, multiCluster.clusterName on ztunnel (the
+    # istio MC guide's per-cluster values). Without it istiod reports
+    # the default ID "Kubernetes" — kiali WRN'd the mismatch per
+    # control plane, and istio's telemetry loses the cluster
+    # dimension. JSON-patch form (op: add on the whole subtree):
+    # spec.values is an OPAQUE field — a strategic-merge patch would
+    # REPLACE the release's values map (the meshConfig wipe risk).
+    - target:
+        group: helm.toolkit.fluxcd.io
+        kind: HelmRelease
+        name: istiod
+      patch: |-
+        - op: add
+          path: /spec/values/global
+          value:
+            multiCluster:
+              clusterName: k8x0t
+    - target:
+        group: helm.toolkit.fluxcd.io
+        kind: HelmRelease
+        name: ztunnel
+      patch: |-
+        - op: add
+          path: /spec/values/multiCluster
+          value:
+            clusterName: k8x0t
