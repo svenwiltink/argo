@@ -26,6 +26,22 @@ spec:
     # with the app's own JSON error)
     allowedHosts:
       - radar.k8x0t.svenwiltink.nl
+    # OIDC: radar validates the login itself, then impersonates the user
+    # — the K8S RBAC (the flux-admin ClusterRoleBinding) decides access.
+    # The chart auto-adds the SA's impersonate + SubjectAccessReview
+    # rules under auth.mode: oidc (probe-verified).
+    auth:
+      mode: oidc
+      existingSecret: radar-oidc
+      existingSecretKey: auth-secret
+      oidc:
+        issuerURL: https://keycloak.banaan.svenwiltink.nl/realms/k8xq5
+        clientID: cluster-k8x0t-radar
+        existingSecret: radar-oidc
+        clientSecretKey: client-secret
+        redirectURL: https://radar.k8x0t.svenwiltink.nl/auth/callback
+        usernameClaim: preferred_username
+        groupsClaim: groups
     rbac:
       # NO writes, NO exec, NO logs, NO secret values, NO traffic:
       # a read-only GitOps window
