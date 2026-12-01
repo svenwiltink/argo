@@ -496,6 +496,38 @@ namespaces, helm releases and CRs — never a flux object.
   `kubeconfig.enc.yaml`, push — the spokes layer re-applies the
   secret and the controllers pick it up on their next reconcile.
 
+### Resetting a spoke cluster (live-proven 2026-12-01, k8x0s)
+
+A reset is NOT a clean boot by itself: the hub-side HelmReleases
+keep their stale "Helm install succeeded" state and NEVER
+re-attempt against the fresh cluster (only a spec change re-triggers
+— during the test the istio releases reinstalled solely because of
+the clusterName patches; cert-manager never did, and `plain`
+deadlocked on its missing CRDs). The clean reset:
+
+1. `kubectl --context <hub> delete ns <name>` — the spoke's entire
+   hub-side footprint goes (wiring, KSs, HRs, secret).
+2. The prune:true KS's finalizer may HANG: its kubeconfig secret
+   dies with the namespace, so the final prune cannot run. Strip it:
+   `kubectl -n <name> patch kustomization plain --type json -p
+   '[{"op":"remove","path":"/metadata/finalizers"}]'` (the prune is
+   moot — the fresh cluster holds none of its inventory).
+3. Trigger a source reconcile; git re-applies the wiring → the KSs
+   are NEW objects → they recreate the HRs as NEW objects →
+   helm-controller does FRESH installs. Full convergence
+   (crds→base→charts→plain, all four True): ~2 minutes.
+4. Re-mint the kiali reader token (TokenRequest against the fresh
+   cluster's `kiali` SA) into `kiali-multi-cluster-secret` — the
+   reset brings a new CA; the old kubeconfig in the secret is dead.
+   The kiali operator auto-restarts on the secret change.
+
+Caveat: a sops EDITOR PLUGIN can skew the nested kubeconfig block
+(one leading space from line 2 on) — the secret then decrypts fine
+but its kubeconfig is invalid YAML and every kubeConfig'd KS fails
+with a kubeconfig parse error. Rebuild the manifest via the
+`.keys/tmp.enc.yaml → sops -e → mv` round-trip instead of editing
+the .enc.yaml in place; `.decrypted~*` leftovers are gitignored.
+
 ## 11. Cutover from v2 — EXECUTED 2026-12-01
 
 The cutover turned out even simpler than planned: v3 force-pushed
