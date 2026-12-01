@@ -8,3 +8,5 @@ kind: Kustomization
 resources:
   - kiali-operator/repository.yaml
   - kiali-operator/release.yaml
+  - radar/repository.yaml
+  - radar/release.yaml

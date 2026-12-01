@@ -1,0 +1,11 @@
+# Radar's exposure — the ungated test shape (user call: no auth,
+# yolo): the ListenerSet + route + cert on the shared public
+# gateway, the bare-host ALLOW. The gitops-only RBAC (the chart
+# values, hub/charts/radar/release.yaml) is the real fence.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - listenerset.yaml
+  - certificate.yaml
+  - httproute.yaml
+  - policies.yaml

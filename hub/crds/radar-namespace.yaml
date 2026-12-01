@@ -1,0 +1,9 @@
+# The radar namespace — hub-only test app, ambient-enrolled (the
+# fleet convention: the ns pods join the mesh; kiali sees the
+# gateway->radar legs).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: radar
+  labels:
+    istio.io/dataplane-mode: ambient

@@ -1,0 +1,18 @@
+# The gateway is deny-by-default: admit the radar host (bare-host
+# covers :443 + :80's ACME). UNGATED (user call) — the gitops-only
+# RBAC is the fence.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: radar-allow
+  namespace: istio-ingress
+spec:
+  targetRef:
+    kind: Gateway
+    group: gateway.networking.k8s.io
+    name: public
+  action: ALLOW
+  rules:
+  - to:
+    - operation:
+        hosts: ["radar.k8x0t.svenwiltink.nl"]

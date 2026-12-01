@@ -1,0 +1,115 @@
+# Radar (skyhook-io) — the GitOps dashboard, a hub-only TEST
+# deployment. GITOPS-ONLY BY CONFIG (user call): the CRD reads are
+# scoped to the flux pair (*.toolkit.fluxcd.io + fluxcd.controlplane.
+# io — the FluxInstance/ResourceSet/ResourceSetInputProvider views),
+# EVERY write/exec/log/traffic surface is OFF — nobody installs or
+# manages anything from this UI; the ONLY truth is git. No auth on
+# the gateway (the bare-host ALLOW, yolo) — the RBAC is the fence.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radar
+  namespace: radar
+spec:
+  releaseName: radar
+  interval: 10m
+  chart:
+    spec:
+      chart: radar
+      version: 1.22.x
+      sourceRef:
+        kind: HelmRepository
+        name: skyhook
+  values:
+    rbac:
+      # NO writes, NO exec, NO logs, NO secret values, NO traffic:
+      # a read-only GitOps window
+      helm: false
+      selfUpgrade: false
+      secrets: false
+      viewRBAC: false
+      viewWebhooks: false
+      viewAdmissionPolicies: false
+      viewNodeRuntime: false
+      podExec: false
+      podLogs: false
+      portForward: false
+      traffic: false
+      metrics: false
+      crdGroups:
+    all: false
+    agentSandbox: false
+    agentSubstrate: false
+    antrea: false
+    apiRegistration: false
+    argo: false
+    awsNetworkPolicy: false
+    awx: false
+    calico: false
+    certManager: false
+    cilium: false
+    cloudnativePg: false
+    clusterApi: false
+    contour: false
+    crossplane: false
+    amdGpu: false
+    descheduler: false
+    dra: false
+    envoyGateway: false
+    inferenceGateway: false
+    externalDns: false
+    externalSecrets: false
+    flux: true
+    fluxOperator: true
+    gatewayApi: false
+    gcpMonitoring: false
+    grafana: false
+    istio: false
+    jobset: false
+    kaiScheduler: false
+    kaito: false
+    karpenter: false
+    keda: false
+    knative: false
+    kserve: false
+    kubeflow: false
+    kuberay: false
+    kubeshark: false
+    kubevirt: false
+    kueue: false
+    kured: false
+    kyverno: false
+    longhorn: false
+    lws: false
+    mariadb: false
+    metallb: false
+    multus: false
+    networkPolicyApi: false
+    nginx: false
+    nimOperator: false
+    nvidia: false
+    openshift: false
+    flagger: false
+    k3sHelm: false
+    systemUpgrade: false
+    opentelemetry: false
+    prometheus: false
+    reflector: false
+    reloader: false
+    sealedSecrets: false
+    secretsStoreCsi: false
+    strimzi: false
+    tekton: false
+    traefik: false
+    trivy: false
+    velero: false
+    verticalPodAutoscaler: false
+    volcano: false
+    volumeSnapshots: false
+    resources:
+      requests:
+        cpu: 25m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi

@@ -12,3 +12,5 @@ resources:
   - ../../base/cert-manager/namespace.yaml
   - ../../base/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds
+  # hub-only test app ns
+  - radar-namespace.yaml
