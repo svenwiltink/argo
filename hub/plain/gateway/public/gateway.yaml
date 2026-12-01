@@ -63,17 +63,18 @@ spec:
   # address, never the *direct* peer — forged PP headers still carry
   # the attacker's own socket IP.
   infrastructure:
-    # fleet-uniform via the Gateway object: istiod's auto-deployment
-    # hardcodes istio.io/dataplane-mode: none on the gateway pod (kept
-    # OUT of ambient capture by default). The infrastructure labels are
-    # copied onto the generated Deployment — this overrides the
-    # default so the gateway joins the ambient data plane: its
-    # outbound to ambient backends goes HBONE through ztunnel (the L4
-    # gateway->backend legs in the telemetry), and kiali's
-    # ambient-gateway handling engages (kiali #7937: without an
-    # IsAmbient gateway the graph shows no gateway->service edges).
-    labels:
-      istio.io/dataplane-mode: ambient
+    # The gateway stays OUT of ambient capture (istiod's default,
+    # none). A captured gateway (the kiali #7937 experiment: the
+    # infrastructure label ambient) CANNOT REACH CAPTURED BACKENDS —
+    # live-proven 2026-12-01: gateway(captured)->app(captured) =
+    # "no healthy upstream" (the envoy's own outbound hijacked by
+    # the node's ztunnel breaks its upstream connects), while
+    # gateway(captured)->un-captured apps worked all along (flux-web,
+    # kiali). Un-capturing the gateway restores the STANDARD
+    # north-south path: plain envoy outbound -> the target's captured
+    # inbound (the app's ztunnel still sees the traffic — the L4
+    # legs survive on the APP side of the graph; the gateway node's
+    # own #7937 edges are the price).
     parametersRef:
       group: ""
       kind: ConfigMap
