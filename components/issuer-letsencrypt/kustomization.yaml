@@ -1,0 +1,12 @@
+# The Let's Encrypt ClusterIssuer — a cert-manager KIND object, so
+# it must NOT share a Kustomization with the cert-manager INSTALL
+# (base/cert-manager): on a cold cluster the CRDs arrive only after
+# that helm release runs, and the kustomize-controller's pre-apply
+# dry-run would abort the whole reconcile before ANYTHING applies
+# (live-proven on the KIND test cluster: "ClusterIssuer/letsencrypt-
+# prod dry-run failed: no matches for kind"). Issuers ride the APPS
+# layer of LE clusters; the base layer installs cert-manager only.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - issuer.yaml

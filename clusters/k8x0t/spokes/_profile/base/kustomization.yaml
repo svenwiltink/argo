@@ -1,0 +1,33 @@
+# THE SPOKE PLATFORM — the helm class, defined ONCE: every standard
+# spoke's `base` Kustomization points here. FILE picks from the flat
+# components (repository + release — the namespace files stay OUT:
+# hub-side they would co-manage the hub's own platform namespaces;
+# the spoke gets them via the crds profile instead). THE WALL
+# (make spoke-class-check enforces it): NO Namespace kinds here.
+# Placement needs no patches: hub-side = the KS's spec.targetNamespace
+# (the controller-injected namespace transformer, scoped to the
+# spoke's hub namespace), spoke-side = the components' own explicit
+# storageNamespace/targetNamespace. The ONLY patch is the kubeConfig
+# injection — kind-targeted, with a FIXED secret name: the per-spoke
+# namespace disambiguates (each spoke's wiring applies its own
+# `spoke-kubeconfig` secret).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../../base/mesh/istio/repository.yaml
+  - ../../../../../base/mesh/istio/release.yaml
+  - ../../../../../base/cert-manager/repository.yaml
+  - ../../../../../base/cert-manager/release.yaml
+  - ../../../../../components/vm-operator/repository.yaml
+  - ../../../../../components/vm-operator/release.yaml
+patches:
+  # the spoke kubeconfig (fixed name; the spoke's hub ns resolves it):
+  # the hub's helm-controller installs through it
+  - target:
+      kind: HelmRelease
+    patch: |
+      - op: add
+        path: /spec/kubeConfig
+        value:
+          secretRef:
+            name: spoke-kubeconfig

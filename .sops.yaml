@@ -1,0 +1,35 @@
+# SOPS — ONE creation rule, ONE recipient: the fleet key.
+#
+# v2 policy: the experiment ran per-cluster keypairs with an
+# all-recipients envelope — per-key ceremony with ZERO isolation (every
+# cluster could already decrypt everything; an orphaned `banananana`
+# key still rides every envelope). ONE key makes the policy honest.
+#
+# The private key lives in .keys/flux.agekey (gitignored) and in EVERY
+# cluster's flux-system/sops-age secret. Onboarding a cluster = create
+# that ONE secret — no .sops.yaml edits, no updatekeys sweeps, no orphan
+# keys. Rotation (rare, fleet-coordinated): age-keygen a new fleet key
+# → `sops updatekeys` every .enc.yaml → swap every cluster's sops-age
+# secret.
+#
+# Trade-off (accepted): compromise of any one cluster's flux reads all
+# secrets repo-wide — identical blast radius to the experiment, minus
+# the ceremony. Per-cluster isolation, if ever wanted, is a scoping
+# change here + one updatekeys sweep — not a re-architecture.
+#
+# Encrypting a NEW secret (the invariant):
+#   * sops matches creation rules against the INPUT path — the
+#     plaintext file fed to `sops -e` must END in .enc.yaml;
+#   * NEVER redirect sops output directly INTO the target file — a
+#     failed `sops -e > target` truncates it. Scratch under .keys/:
+#       (write/edit the plaintext as .keys/tmp.enc.yaml)
+#       sops -e .keys/tmp.enc.yaml > .keys/re.enc.yaml \
+#         && mv .keys/re.enc.yaml <target>.enc.yaml
+#   * never hand-edit a committed .enc.yaml — the SOPS MAC covers
+#     metadata too; content edits go through the decrypt → edit →
+#     re-encrypt round-trip.
+creation_rules:
+  - path_regex: \.enc\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: >-
+      age1dtglyswjmu7c223hgdjqqyc2t486msdnh5zz8kffvtyum88lrdjstku06g

@@ -1,0 +1,20 @@
+# k8x0s's plain layer — namespaces + vendored CRDs, applied straight
+# to the SPOKE via kubeConfig. Content = the shared profile.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: crds
+  namespace: k8x0s
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./clusters/k8x0t/spokes/_profile/crds
+  prune: false
+  kubeConfig:
+    secretRef:
+      name: spoke-kubeconfig

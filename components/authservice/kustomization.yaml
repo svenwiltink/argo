@@ -1,0 +1,32 @@
+# authservice MACHINERY: Namespace, SA + secret-read
+# Role/Binding, Service, Deployment, and the configMapGenerator with
+# EMPTY chains. The CHAINS + the OIDC client secret are PER-CLUSTER:
+# clusters/<name>/apps/authservice/ — its configMapGenerator with
+# `behavior: replace` overrides this one (its chains config rolls the
+# pod via the hash rewrite; verified), and its client-secret.enc.yaml
+# carries the realm's shared authservice client secret.
+#
+# NO namespace transformer (v2 rule): the namespaced objects below
+# carry explicit metadata.namespace, and the GENERATED ConfigMap gets
+# its namespace via the JSON6902 patch — kustomize rewrites the
+# Deployment's hash-suffixed volume reference only when the generated
+# ConfigMap's namespace matches the Deployment's, and the patch is
+# what supplies it (empirically verified: without a matching namespace
+# the rewrite silently does not fire and the pod mounts nothing).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: authservice-config
+    files:
+      - config.json
+patches:
+  - target:
+      kind: ConfigMap
+      name: authservice-config
+    patch: |-
+      - op: add
+        path: /metadata/namespace
+        value: authservice
+resources:
+  - namespace.yaml
+  - deployment.yaml

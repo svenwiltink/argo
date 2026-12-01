@@ -1,0 +1,9 @@
+# The self-signed CA chain: the bootstrap root ClusterIssuer, the CA
+# Certificate, and the working CA ClusterIssuer (issuer.yaml). A test
+# cluster's base build lists this component; its app Certificates
+# reference the `cluster-ca` ClusterIssuer instead of
+# letsencrypt-prod. No DNS, no LB, no ACME solver needed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - issuer.yaml

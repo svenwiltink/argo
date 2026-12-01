@@ -1,0 +1,20 @@
+# Overlay for the Service istiod generates from the `public` Gateway
+# (referenced by spec.infrastructure.parametersRef in gateway.yaml):
+# Strategic Merge Patch. externalTrafficPolicy Local keeps the TransIP
+# LB's source IP on the socket at envoy (no kube-proxy SNAT), so the
+# filter-loadbalancer DENY (directRemoteIp in the LB's SNAT pool) can
+# tell LB traffic from direct node contact — with Cluster the SNAT'd
+# node source made the DENY 403 ALL LB traffic (the ACME challenge
+# included).
+# Must live in the Gateway's namespace and exist before the Gateway
+# references it (listed before gateway.yaml in the kustomization's
+# apply order).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: public-gateway-config
+  namespace: istio-ingress
+data:
+  service: |
+    spec:
+      externalTrafficPolicy: Local

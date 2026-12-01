@@ -1,0 +1,7 @@
+# The spokes layer build — one subdir per REAL spoke (the wiring).
+# The _profile/ is NOT listed: it is the shared platform content,
+# pointed at by the spokes' KS CRs, never applied on its own.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - k8x0s

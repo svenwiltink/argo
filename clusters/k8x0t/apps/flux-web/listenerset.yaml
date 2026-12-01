@@ -1,0 +1,33 @@
+# The Flux Web UI's own listener on the shared `public` gateway. The
+# ListenerSet + route live in the app namespace (flux-system, where
+# the flux-operator Service is), so route attachment and the
+# backendRef are same-ns (cross-ns route→ListenerSet attachment does
+# not work on this istio build). The parentRef hops to the
+# istio-ingress Gateway; the flux-k8x0t-tls Secret is issued by
+# cert-manager (certificate.yaml, same dir) into THIS namespace —
+# same-ns certRef, NO ReferenceGrant.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: flux-web
+  namespace: flux-system
+spec:
+  parentRef:
+    name: istio-public
+    namespace: istio-ingress
+    kind: Gateway
+    group: gateway.networking.k8s.io
+  listeners:
+  - name: https
+    hostname: flux.k8x0t.svenwiltink.nl
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: flux-k8x0t-tls
+        group: ""
+        kind: Secret
+    allowedRoutes:
+      namespaces:
+        from: Same

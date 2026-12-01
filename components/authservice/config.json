@@ -1,0 +1,7 @@
+{
+  "listen_address": "0.0.0.0",
+  "listen_port": "10003",
+  "log_level": "debug",
+  "allow_unmatched_requests": false,
+  "chains": []
+}

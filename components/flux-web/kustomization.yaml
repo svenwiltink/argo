@@ -1,0 +1,11 @@
+# Flux Web UI — the CLUSTER-AGNOSTIC half. The
+# exposure (ListenerSet with the cluster's hostname, cert, route, ALLOW,
+# the SOPS'd flux-web-config Secret) is PER-CLUSTER:
+# clusters/<name>/apps/flux-web/.
+#
+# The UI speaks OIDC itself — NO authservice chain.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rbac.yaml
+  - networkpolicy.yaml

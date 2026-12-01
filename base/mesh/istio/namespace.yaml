@@ -1,0 +1,19 @@
+# The two mesh namespaces, explicit, transformer-free:
+#   istio-system  — istiod, ztunnel, CNI, and the per-cluster kiali
+#                   server + its ListenerSet/cert (see
+#                   clusters/<name>/apps/kiali/).
+#   istio-ingress — the gateway dataplane. Deliberately NOT
+#                   ambient-enrolled (NO istio.io/dataplane-mode label):
+#                   the gateway is a standalone envoy; the mesh
+#                   namespaces' pods opt in per-namespace instead
+#                   (cert-manager, authservice, keycloak carry the
+#                   label on their own Namespace objects).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-ingress

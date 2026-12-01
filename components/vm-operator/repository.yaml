@@ -1,0 +1,9 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: vm
+  namespace: victoriametrics
+spec:
+  interval: 1h0m0s
+  provider: generic
+  url: https://victoriametrics.github.io/helm-charts

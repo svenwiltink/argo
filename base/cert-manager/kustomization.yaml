@@ -1,0 +1,17 @@
+# cert-manager — the INSTALL only (chart + crds.enabled +
+# enableGatewayAPI). The namespace lives next to the chart (flat);
+# a spoke picks the classes BY FILE (see base/mesh/istio). NO
+# issuer objects here: the CRDs arrive with the helm release, and
+# the kustomize-controller's pre-apply dry-run ABORTS the whole
+# reconcile on any unknown kind — a ClusterIssuer sharing this
+# artifact deadlocks the install on a cold cluster (live-proven on
+# the KIND test cluster). Issuers are components
+# (issuer-letsencrypt / selfsigned-ca) riding the CR layer, which
+# fail-retries until this layer's CRDs register, then converges.
+# NO namespace transformer (v2 rule): explicit namespaces.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - repository.yaml
+  - release.yaml

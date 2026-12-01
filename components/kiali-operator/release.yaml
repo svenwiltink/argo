@@ -1,0 +1,43 @@
+# Operator-only HelmRelease (cr.create false — the Kiali CR is a
+# per-cluster opt-in in clusters/<name>/apps/kiali/).
+# The ansible-based operator spikes well past 256Mi during a
+# reconciliation run and gets OOMKilled below 512Mi (prutser lesson).
+# dependsOn istiod (both in istio-system): helm-controller orders the
+# operator after the mesh — a cluster including this component always
+# includes base/mesh.
+# OPERATOR QUIRKS (carried verbatim — they cost 2.5 days once):
+#   * after a Kiali CR is DELETED (helm prune) and re-created by flux,
+#     the operator DOES NOT reconcile the re-created CR (its watch
+#     misses the event) — recovery: rollout restart deploy/kiali-
+#     operator. ALWAYS verify the POD, not the CR:
+#     kubectl -n istio-system get pods -l app.kubernetes.io/name=kiali
+#   * config-only CR changes update the kiali ConfigMap IN PLACE and
+#     do NOT roll the pod — verify the LIVE value (curl the
+#     openid_redirect, grep client_id) and rollout restart deploy/kiali
+#     if stale.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kiali-operator
+  namespace: istio-system
+spec:
+  releaseName: kiali-operator
+  dependsOn:
+    - name: istiod
+  chart:
+    spec:
+      chart: kiali-operator
+      sourceRef:
+        kind: HelmRepository
+        name: kiali
+  interval: 60m
+  values:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 512Mi
+    cr:
+      create: false

@@ -1,0 +1,19 @@
+# TLS cert for flux.k8x0t.svenwiltink.nl — cert-manager via
+# letsencrypt-prod (base/cert-manager). Certificate + Secret live HERE
+# (flux-system), same-ns as the ListenerSet's certRef — NO
+# ReferenceGrant. An explicit Certificate (the gateway shim only
+# watches Gateway listeners; this hostname lives on a ListenerSet).
+# ACME HTTP-01: the solver's challenge route materializes in THIS
+# namespace and attaches to the `public` Gateway's hostname-less :80.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: flux-k8x0t
+  namespace: flux-system
+spec:
+  secretName: flux-k8x0t-tls
+  dnsNames:
+    - flux.k8x0t.svenwiltink.nl
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer

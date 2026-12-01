@@ -1,0 +1,17 @@
+# fluxcd-v2 — credential + imperative artifacts. NEVER committed.
+#
+# NEVER `git add -A` in this repo. The experiment (infra-test) leaked a
+# flux deploykey to three remotes with one `git add -A`; recovery took
+# git-filter-repo + force-pushes to every remote. Stage EXPLICIT paths
+# only, and run `make check` before every commit.
+.keys/
+deploykey
+deploykey.pub
+known_hosts
+bootstrap.yaml
+*-bootstrap.yaml
+operator-values.yaml
+*-token
+.sopsrc
+*.sopsrc
+spoke-instance.yaml

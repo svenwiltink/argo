@@ -1,0 +1,56 @@
+# The Kiali CR — the cluster's OPT-IN to running a kiali server (the
+# operator comes from components/kiali-operator and deploys nothing by
+# itself). Full spec, no kustomize patches — what you read is what
+# runs. kiali gates ITSELF (auth.strategy openid, its own keycloak
+# login) — authservice is NOT in front of this host.
+#   * CONFIDENTIAL client (confidential clients everywhere — the
+#     fleet rule, one shape): the client secret is SOPS'd as
+#     oidc-secret.enc.yaml (Secret kiali-token, key oidc-secret) and
+#     mounted via deployment.secret_name — the CRD has no
+#     auth.openid.client_secret; the secret_name mount IS the
+#     oidc-secret path per the kiali docs.
+#   * disable_rbac: the managed control plane's kube-apiserver has no
+#     OIDC authenticator — every logged-in user shares kiali's service
+#     account.
+#   * web_fqdn pins the EXTERNAL URL: left unset, kiali guesses from
+#     headers and leaks its :20001 listen port into the post-login
+#     redirect.
+#   * external_services.prometheus: k8x0t scrapes via the
+#     VictoriaMetrics stack, PORTED into v2 at apps/victoriametrics/
+#     (the only v1 component adopted back — decision Nov 30: VM only;
+#     k8xq5 keeps the v1 repo as is). Its single-node query API is
+#     Prometheus-compatible.
+apiVersion: kiali.io/v1alpha1
+kind: Kiali
+metadata:
+  name: kiali
+  namespace: istio-system
+spec:
+  auth:
+    strategy: openid
+    openid:
+      issuer_uri: https://keycloak.banaan.svenwiltink.nl/realms/k8xq5
+      client_id: cluster-k8x0t-kiali
+      username_claim: preferred_username
+      disable_rbac: true
+  deployment:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 1Gi
+    # The OIDC client secret's mount: the operator mounts the secret
+    # named here into the pod as kiali-secret; kiali reads the
+    # oidc-secret key from it.
+    secret_name: kiali-token
+  external_services:
+    prometheus:
+      # VictoriaMetrics single-node — Prometheus-compatible query API.
+      url: http://vmsingle-internalmetrics.victoriametrics.svc:8429
+  server:
+    web_fqdn: kiali.k8x0t.svenwiltink.nl
+    web_port: "443"
+    web_root: /kiali
+    web_schema: https

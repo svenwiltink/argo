@@ -1,0 +1,8 @@
+# The spoke's namespace ON THE HUB — the kustomizations, the
+# kubeconfig secret and the hub-side HelmRelease objects all live
+# here (the canonical hub-spoke shape: the ns is named after the
+# spoke).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8x0s

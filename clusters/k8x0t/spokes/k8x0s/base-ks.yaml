@@ -1,0 +1,22 @@
+# k8x0s's helm layer — HUB-SIDE (NO kubeConfig on this KS): the
+# profile's HelmRelease objects land in THIS namespace via the
+# controller-injected namespace transformer (targetNamespace), each
+# carrying its own spec.kubeConfig (the profile's kind-targeted
+# injection) — the HUB's helm-controller installs into the spoke.
+# The spoke runs zero flux.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: base
+  namespace: k8x0s
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./clusters/k8x0t/spokes/_profile/base
+  prune: false
+  targetNamespace: k8x0s

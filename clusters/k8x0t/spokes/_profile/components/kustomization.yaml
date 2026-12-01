@@ -1,0 +1,15 @@
+# THE SPOKE PLATFORM — the CR class, defined ONCE: every standard
+# spoke's `components` Kustomization points here. Everything whose
+# KIND is served by an operator the base profile puts on the spoke
+# (the cold-boot rule): the gateway profile, the self-signed CA chain
+# (no calico CNP prerequisite decided per cluster), the VM stack.
+# Retry-converges until the base profile's CRDs register on the
+# spoke. A spoke needing different content does NOT edit this: it
+# gets thin per-spoke build dirs that include the profile and
+# override (the escape hatch — see RUNBOOK §10).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../../components/gateway/public
+  - ../../../../../components/selfsigned-ca
+  - ../../../../../components/vm-stack

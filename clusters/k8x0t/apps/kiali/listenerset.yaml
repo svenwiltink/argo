@@ -1,0 +1,34 @@
+# Kiali's own listener on the shared `public` gateway (Gateway API
+# v1 ListenerSet, GA in the vendored v1.5.1 CRD bundle): the app
+# component owns its hostname and listener; route attachment is
+# same-ns (allowedRoutes from Same). The kiali-k8x0t-tls Secret
+# is issued by cert-manager (certificate.yaml, same dir) into THIS
+# namespace — same-ns as the ListenerSet — so the certificateRef
+# carries no namespace and needs NO ReferenceGrant (v2 shape; a
+# future SHARED wildcard cert is the one documented exception: it
+# lives in istio-ingress with one grant).
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: kiali
+  namespace: istio-system
+spec:
+  parentRef:
+    name: istio-public
+    namespace: istio-ingress
+    kind: Gateway
+    group: gateway.networking.k8s.io
+  listeners:
+  - name: https
+    hostname: kiali.k8x0t.svenwiltink.nl
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: kiali-k8x0t-tls
+        group: ""
+        kind: Secret
+    allowedRoutes:
+      namespaces:
+        from: Same

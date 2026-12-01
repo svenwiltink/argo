@@ -1,0 +1,21 @@
+# The public gateway is deny-by-default (per-host ALLOW policies):
+# admit the flux.k8x0t host — bare-host match covers :443 (the UI,
+# behind its OWN OIDC SSO — config from the SOPS'd flux-web-config
+# Secret, no authservice chain here) and :80 (ACME challenges pass the
+# redirect via solver route precedence). EXPLICIT istio-ingress — the
+# ALLOW binds in the Gateway's namespace only.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: flux-web-allow
+  namespace: istio-ingress
+spec:
+  targetRef:
+    kind: Gateway
+    group: gateway.networking.k8s.io
+    name: public
+  action: ALLOW
+  rules:
+  - to:
+    - operation:
+        hosts: ["flux.k8x0t.svenwiltink.nl"]

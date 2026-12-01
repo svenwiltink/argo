@@ -1,0 +1,101 @@
+# The authservice machinery — cluster-agnostic. The
+# SA + Role/Binding live in authservice ns so the pod can read the
+# OIDC client secret (client-secret.enc.yaml, applied by the per-
+# cluster app dir in the SAME namespace). NO transformer: every object
+# carries its explicit namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: authservice
+  namespace: authservice
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: authservice-secret-reader
+  namespace: authservice
+rules:
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list", "watch"]
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: authservice-secret-reader
+  namespace: authservice
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authservice-secret-reader
+subjects:
+- kind: ServiceAccount
+  name: authservice
+  namespace: authservice
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authservice
+  namespace: authservice
+  labels:
+    app: authservice
+spec:
+  selector:
+    app: authservice
+  ports:
+  - name: grpc-authservice
+    port: 10003
+    targetPort: 10003
+    protocol: TCP
+  - name: grpc-health
+    port: 10004
+    targetPort: 10004
+    protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authservice
+  namespace: authservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: authservice
+  template:
+    metadata:
+      labels:
+        app: authservice
+    spec:
+      serviceAccountName: authservice
+      hostAliases: []
+      containers:
+      - name: authservice
+        image: ghcr.io/istio-ecosystem/authservice/authservice:1.1.10
+        ports:
+        - name: authz
+          containerPort: 10003
+        - name: health
+          containerPort: 10004
+        volumeMounts:
+        - name: config
+          mountPath: /etc/authservice
+        readinessProbe:
+          httpGet:
+            port: 10004
+            path: /healthz
+        livenessProbe:
+          tcpSocket:
+            port: 10003
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+      volumes:
+      - name: config
+        configMap:
+          name: authservice-config

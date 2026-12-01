@@ -1,0 +1,11 @@
+# Kiali OPERATOR — cluster-agnostic, opt-in. OPERATOR ONLY:
+# cr.create: false — the chart deploys no Kiali CR. A cluster opts into
+# the SERVER by carrying its own Kiali CR + exposure + SOPS'd oidc
+# secret in clusters/<name>/apps/kiali/ (full spec, no patches — the
+# proven opt-in shape). A cluster that includes this component but no
+# CR gets no kiali server — the operator just idles.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - repository.yaml
+  - release.yaml

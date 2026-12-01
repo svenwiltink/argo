@@ -1,0 +1,504 @@
+# RUNBOOK — bootstrapping a cluster from this repo
+
+The ordered procedure for standing up a v2 cluster — the trimmed,
+updated successor of the experiment's newcluster.md. The git side:
+copy `clusters/k8x0t/` (the newest cluster) and sweep its tokens; the
+cluster side is below, in order.
+
+> **Keycloak is console-only for mutations.** No kcadm, no admin API
+> writes in the bootstrap path — every client/redirect/scope change
+> is admin-console work.
+
+---
+
+## 1. Prerequisites
+
+Do these before anything else:
+
+- [ ] **calico >= 3.32** — required ONLY if the cluster issues via
+      Let's Encrypt (its base build includes
+      `components/acme-solver`, the ACME-solver
+      ClusterNetworkPolicy `policy.networking.k8s.io/v1alpha2`,
+      which calico 3.32+ ships AND enforces). Verify:
+
+      ```bash
+      kubectl get crd clusternetworkpolicies.policy.networking.k8s.io
+      ```
+
+      On older calico the bootstrap wedges: the kustomize-controller
+      retries the unknown kind forever. A self-signed-CA cluster
+      (no acme-solver) needs NO calico — a KIND cluster runs the
+      default CNI.
+- [ ] **The v2 repo remote + its deploykey** (github, private).
+- [ ] **Keycloak clients** for the self-authenticating apps, on the
+      fleet's existing `keycloak.banaan.svenwiltink.nl`, realm
+      `k8xq5` (external IdP; this repo ships no keycloak). Per
+      client: CONFIDENTIAL, Standard flow ON, direct grants OFF, the
+      `groups` client scope as a **DEFAULT** scope, redirect URIs per
+      app (see §6). Copy each client secret into the SOPS round-trip
+      (§6).
+- [ ] **DNS wildcard** `*.<name>.svenwiltink.nl` — but the LB address
+      only exists after the gateway lands (§5), so the DNS record is
+      created there. Nothing needs DNS before the first cert.
+
+## 2. Install the flux-operator
+
+```bash
+export KUBECONFIG=~/.kube/<name>
+helm install flux-operator \
+  oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
+  --version 0.64.0 -n flux-system --create-namespace --wait
+```
+
+**No `-f operator-values.yaml` here.** The `flux-web-config` Secret
+cannot exist yet; mounting it would wedge the operator pod. The Web
+UI go-live upgrade happens in §6.
+
+## 3. Seed the two secrets
+
+```bash
+# git auth — SSH REQUIRES known_hosts (source-controller has NO
+# builtin fallback); from the repo root, deploykey = the identity:
+ssh-keyscan -t ecdsa,ed25519 github.com > known_hosts
+kubectl -n flux-system create secret generic flux-system-git-auth \
+  --from-file=identity=./deploykey \
+  --from-file=identity.pub=./deploykey.pub \
+  --from-file=known_hosts=./known_hosts
+
+# SOPS — THE one fleet key (same key on every cluster):
+kubectl -n flux-system create secret generic sops-age \
+  --from-file=age.agekey=.keys/flux.agekey
+```
+
+`sops-age` **must pre-exist the first reconcile** — both layer
+Kustomizations decrypt against it from their very first apply.
+
+## 4. Apply the FluxInstance — the operator generates the root
+
+```bash
+sed -e "s/<cluster>/<name>/g" \
+    -e "s|<repo-url>|ssh://git@github.com/sven-wiltink/<repo>.git|g" \
+    bootstrap.yaml > <name>-bootstrap.yaml
+kubectl apply -f <name>-bootstrap.yaml
+```
+
+The operator deploys the flux controllers **and** generates the root
+GitRepository + root Kustomization at path `clusters/<name>`. Zero
+imperative steps beyond this apply.
+
+### What the root applies
+
+The root build (`clusters/<name>/kustomization.yaml`) is a pure
+router — ONLY the two layer CRs, nothing else:
+
+- `base.yaml` — the git-declared **base** Kustomization:
+  `prune: false`, decryption `sops-age`, path `clusters/<name>/base`
+  (the mandatory base build + this cluster's gateway profile + the
+  lb-range patch). The platform can never be nuked by a root-KS
+  event; anything removed from the base build needs manual cleanup.
+- `apps.yaml` — the git-declared **apps** Kustomization:
+  `prune: true`, decryption `sops-age`, path `clusters/<name>/apps`
+  (the opt-in components + the app objects + their `.enc.yaml`
+  secrets).
+
+Every Kustomization that syncs encrypted files carries its own
+`spec.decryption` in git — nothing is patched at runtime.
+
+### The FluxInstance's own patch surface
+
+`spec.kustomize.patches` renders INTO the operator-generated root
+Kustomization (the operator docs' "Cluster sync SOPS decryption"
+example). The bootstrap template carries the decryption patch for
+the root; today the root build holds no encrypted files, so it is
+inert — but it is the declarative way to change the root KS spec:
+
+```yaml
+spec:
+  kustomize:
+    patches:
+      - target:
+          kind: Kustomization
+        patch: |
+          - op: add
+            path: /spec/decryption
+            value:
+              provider: sops
+              secretRef:
+                name: sops-age
+```
+
+The kustomize-controller decrypts as its own identity (the operator
+binds the controllers to cluster-admin via `cluster-reconciler`);
+scoping that read is future hardening (`cluster.multitenant` +
+`tenantDefaultDecryptionServiceAccount`).
+
+### Migrating an existing cluster onto the base layer
+
+The base objects start inside the root KS's inventory — a naive
+push would prune istio mid-flight. The safe transition renders the
+root `prune: false` **through the FluxInstance** (the operator is
+the single writer of the root KS spec — no kubectl field-races):
+
+1. Add a second kustomize patch
+   (`- op: add / path: /spec/prune / value: false`, array-replace,
+   keep the decryption patch alongside).
+2. Verify `kubectl -n flux-system get ks flux-system -o
+   jsonpath='{.spec.prune}'` is `false`.
+3. Push. The root applies the new artifact with the prune skipped;
+   the base KS SSA-adopts the platform — **zero churn** (istiod's
+   uptime is the proof).
+4. The root's new inventory no longer holds the moved objects.
+   Remove the `/spec/prune` patch — the operator re-renders
+   `prune: true` and there is nothing left to prune.
+
+## 5. Verify
+
+**Source first, then the Kustomization** — `--with-source`
+reconciles race the artifact fetch (three stale-artifact failures in
+one experiment afternoon):
+
+```bash
+flux reconcile source git flux-system
+flux get sources git          # artifact revision = the commit you pushed
+flux reconcile kustomization flux-system
+```
+
+### Flux objects
+
+```bash
+flux get kustomizations
+# expect THREE: flux-system (root) + base + apps — all Ready
+kubectl -n flux-system get kustomization base -o jsonpath='{.spec.prune}'   # false — the platform is protected
+kubectl -n flux-system get kustomization apps -o jsonpath='{.spec.decryption.secretRef.name}'   # sops-age
+```
+
+CRD races (gateway-api vendored CRDs, cert-manager CRDs, kiali CRD)
+converge via flux's unknown-kind retries — minutes on a fresh
+cluster, zero ever after. If something sits NotReady:
+`kubectl -n flux-system describe kustomization flux-system`.
+
+### The invariants
+
+```bash
+kubectl -n istio-system get pods                  # istiod, ztunnel, cni DS
+kubectl -n istio-ingress get gateway public \
+  -o jsonpath='{.status.addresses[0].value}'      # the LB address
+
+# LB-RANGE VERIFY — BEFORE expecting the first cert:
+curl -s -o /dev/null -w "%{http_code}\n" \
+  http://<host>/.well-known/acme-challenge/probe
+#   anything but 403 = the LB's source is inside lb-range.yaml's pool
+#   403 = the DENY eats everything (incl. ACME) — fix lb-range.yaml,
+#         commit, reconcile. Same policy, different outcome between
+#         clusters = compare what the EDGE presents, not the policy.
+
+kubectl -n cert-manager get clusterissuer letsencrypt-prod   # Ready True
+
+# DECRYPTION — the secrets hold REAL values, never ciphertext
+# (this check caught two live breaks):
+kubectl -n istio-system get secret kiali-token \
+  -o jsonpath='{.data.oidc-secret}' | base64 -d \
+  | grep -q 'ENC\[' && echo BROKEN || echo OK
+kubectl -n flux-system get secret flux-web-config \
+  -o jsonpath='{.data.config\.yaml}' | base64 -d \
+  | grep -q 'ENC\[' && echo BROKEN || echo OK
+```
+
+Create the DNS wildcard now (if not done): `*.<name>.svenwiltink.nl`
+→ the LB address. The first LE cert issues once DNS lands — the CNP
+covers the solver hop.
+
+## 6. Opt-ins
+
+### kiali
+
+1. The console client (§1) + its secret into
+   `apps/kiali/oidc-secret.enc.yaml` via the SOPS round-trip.
+2. The CR lands with the cluster sync. Verify the **POD**, not the
+   CR:
+
+   ```bash
+   kubectl -n istio-system get pods -l app.kubernetes.io/name=kiali
+   ```
+
+3. If the CR was ever pruned/recreated:
+   `kubectl -n istio-system rollout restart deploy/kiali-operator`
+   (the ansible operator's watch misses the recreated CR; the
+   startup resync reconciles everything).
+
+### flux-web (Secret FIRST, helm SECOND)
+
+The SOPS'd `flux-web-config` Secret must exist before the release
+mounts it:
+
+```bash
+# 1. console client cluster-<name>-flux-web (§1) → the secret into
+#    apps/flux-web/web-config.enc.yaml via the round-trip;
+#    commit + push + reconcile (the Secret lands via the apps KS).
+#    The config must be the operator v0.64 Config envelope
+#    (apiVersion web.fluxcd.controlplane.io/v1, kind Config, fields
+#    under spec) — the old flat schema makes the operator's
+#    web-config-watcher reject it and the UI never loads.
+# 2. ONLY THEN:
+helm upgrade flux-operator \
+  oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
+  --version 0.64.0 -n flux-system -f operator-values.yaml --wait
+```
+
+## 7. Gating a host (authservice)
+
+Three sync points, all three or the login dies at the callback:
+
+1. **The chain** — `apps/authservice/config.json`: match the
+   `:authority` prefix `<host>`, the realm's openid-configuration
+   URI, callback `https://<host>/_callback`, client_id
+   `authservice`, client_secret_ref
+   `{namespace: authservice, name: authservice-client-secret}`. The
+   configMapGenerator hash rolls the pod.
+2. **The policies** — the app's `policies.yaml`: bare-host ALLOW +
+   the CUSTOM ext_authz AuthorizationPolicy pinned to `["443"]`
+   (provider `authservice-grpc`) so :80 keeps the 301/ACME.
+3. **The keycloak client** — the `authservice` client's Valid
+   Redirect URIs += `https://<host>/_callback`, Web Origins += the
+   host — ADMIN CONSOLE.
+
+Verify: `curl -I http://<host>` → 301; `curl -I https://<host>` →
+302 to keycloak authorize with `redirect_uri=.../_callback`.
+
+## 8. Cutover (an experiment cluster already on flux 2.10.x)
+
+**k8x0t** was the live test of this procedure.
+
+> The naive sequence — "delete the old level KSs, SSA converges" —
+> is DANGEROUS and was never the procedure. Deletion-prune ignores
+> other Kustomizations' inventories (probe-verified): deleting the
+> old levels with pruning enabled cascade-deletes everything they
+> applied. The cutover disables pruning on the old Kustomizations
+> first — then it is additive-only.
+
+### Probe evidence (k8x0t, kustomize-controller v1.10.2)
+
+- A `prune: false` KS deleted → its objects **survive**, the KS
+  deletes cleanly (the finalizer releases). This is the mechanism
+  the base layer relies on.
+- A `prune: true` KS deleted while another KS manages the same
+  object → the object is **deleted anyway**; the surviving manager
+  re-creates it only on its next reconcile (1m in the probe; the
+  root KS's interval is 10m — a full-workload outage window).
+- A kubectl-patched `spec.decryption` on the root KS survived
+  ROUTINE operator reconciles but was STRIPPED by any FluxInstance
+  `spec.sync` change (live-proven: the first v2 apply shipped the
+  Secrets as ciphertext until re-patched). Superseded by the
+  git-declared layer CRs (§4).
+- The `gateway-api-crds` KS CR (v1) shipped IN GIT, applied by the
+  root KS — a kubectl patch on it is reverted by the next root
+  reconcile (artifact SSA beats Update). Git commit or it does not
+  exist.
+
+### Phase A — disarm the old KSs (reversible, do first)
+
+1. v1 repo, `clusters/k8x0t/levels.yaml`: `prune: false` on ALL
+   FOUR level KSs (mesh, network, operators, applications).
+   Commit + push, reconcile source → root KS, verify live:
+
+   ```bash
+   kubectl -n flux-system get kustomizations \
+     -o custom-columns='NAME:.metadata.name,PRUNE:.spec.prune'
+   ```
+
+2. v1 repo, `base/gateway-api-crds.yaml`: flip the
+   `gateway-api-crds` KS CR to `prune: false` **in the file**,
+   commit + push + reconcile (the same shared-base note as §4's
+   migration applies; deleting this KS with pruning on takes the
+   CRDs — and via CRD garbage collection every
+   Gateway/HTTPRoute/ListenerSet object — with it).
+3. Swap `sops-age` to the fleet key:
+
+   ```bash
+   kubectl -n flux-system create secret generic sops-age \
+     --from-file=age.agekey=.keys/flux.agekey \
+     --dry-run=client -o yaml | kubectl apply -f -
+   ```
+
+### Phase B — switch
+
+4. Recreate the git auth secret from the V2 repo's deploykey:
+
+   ```bash
+   kubectl -n flux-system create secret generic flux-system-git-auth \
+     --from-file=identity=./deploykey \
+     --from-file=identity.pub=./deploykey.pub \
+     --from-file=known_hosts=./known_hosts \
+     --dry-run=client -o yaml | kubectl apply -f -
+   ```
+
+5. Patch the sync block (never re-apply a fresh FluxInstance) and
+   add the decryption patch (§4) if the instance lacks it:
+
+   ```bash
+   kubectl -n flux-system patch fluxinstance flux --type=merge \
+     -p '{"spec":{"sync":{"kind":"GitRepository","url":"<repo-url>","ref":"refs/heads/main","path":"clusters/<name>","pullSecret":"flux-system-git-auth"}}}'
+   ```
+
+6. Reconcile the SOURCE, verify the artifact revision, then the
+   root KS (the `--with-source` race lesson). The root applies the
+   new tree and prunes its old inventory (the four level KS CRs +
+   the gateway-api-crds KS CR + the old gateway-api
+   GitRepository — all disarmed in Phase A, so they die WITHOUT
+   cascading). The app objects the dying levels leave behind are
+   SSA-adopted — zero churn, secrets decrypted on the way in.
+
+### Phase C — verify + cleanup
+
+7. THREE Kustomizations (flux-system + base + apps), all Ready; the
+   old level KS CRs and the gateway-api-crds KS CR gone (root-pruned
+   from the old inventory, disarmed — no cascade, no manual
+   deletion); kiali POD up; the flux-web UI answers; issuer Ready;
+   the ACME probe passes; the old repo is no longer pulled.
+8. The decryption checks (§5) — mandatory.
+9. **Orphan sweep** — objects the old levels applied that v2 does
+   not re-apply persist unmanaged; decide per object. On k8x0t the
+   sweep resolved same-day (VictoriaMetrics ported — now
+   `components/victoriametrics`, applied by the base KS). The
+   adoption lesson (cost a parallel stack, not an outage): verify
+   EVERY identity field against the LIVE objects before an
+   adoption apply — the first port took the namespace from the v1
+   files' `name:` field instead of the live one and minted a
+   silent parallel stack (fresh helm releases, a second operator,
+   an empty PVC). The VM CRDs survived only because the charts ship
+   them with `helm.sh/resource-policy: keep`.
+
+### Design history: the decryption design's four shapes (Nov 30)
+
+All live-tested on k8x0t the same day:
+
+1. **kubectl-patched root KS** — stripped by any sync change.
+2. **git-declared root-sync.yaml pair** (flux bootstrap style,
+   self-included) — declarative, but costs a controllers-only
+   FluxInstance + one imperative apply post-deploy. The operator
+   deletes its generated pair within ~15s of `spec.sync` removal.
+3. **the apps-KS split** — died live: disarming a SELF-INCLUDED
+   root KS from outside is worthless (the artifact's force-apply
+   re-asserts `spec.prune` before the prune runs); the KS pruned
+   itself and its deletion-finalizer tore the platform down
+   mid-flight. **Never disarm a CR whose own artifact re-asserts
+   its spec.**
+4. **final** — the FluxInstance `kustomize.patches` for the root +
+   git-declared layer CRs carrying their own decryption: the
+   operator is the single writer, git owns every layer's spec.
+
+### The base-KS split (Nov 30)
+
+The permanent incident-proofing after shape 3: the platform moved
+to `clusters/<name>/base/` under the git-declared `base`
+Kustomization (`prune: false`), transitioned via the
+operator-rendered prune:false dance (§4's migration recipe) with
+zero churn (istiod's uptime unchanged throughout).
+
+### k8xq5 — parked by decision
+
+"Only VM; the old cluster stays as is." k8xq5 keeps pulling the v1
+repo indefinitely; the experiment repo therefore stays live. If
+ever reversed: upgrade calico to >= 3.32 FIRST (the CNP — its
+flux-system NPs are an enforcement gap on 3.31), then the same
+Phase A→C.
+
+## 9. Rules — every incident this design encodes
+
+| Lesson (how we learned it) | Rule |
+|---|---|
+| `git add -A` committed the deploykey to all three remotes (filter-repo + force-push recovery) | credential files live at the root gitignored; commits stage EXPLICIT paths; `make check` before every commit |
+| The CNP from→list fix sat uncommitted through three ships | the pre-commit sweep renders EVERY kustomization; nothing ships unrendered |
+| A namespace transformer clobbered kiali-allow into istio-system — TWICE | no transformers anywhere; explicit namespaces; Gateway-targeted ALLOWs in explicit-ns files |
+| The level transformer injected a namespace into the cluster-scoped CNP | same rule; cluster-scoped objects render namespace-free (ns-check enforces both) |
+| The operator-generated flux-system NPs deny the ACME solver; calico 3.31 did not enforce them, 3.32 does | the Admin-tier CNP ships in base; calico >= 3.32 is a hard prerequisite |
+| helm prunes the chart-created Kiali CR; the ansible operator never re-reconciles the flux-recreated CR (2.5-day outage) | kiali is a per-cluster OPT-IN CR; after any CR prune/recreate: `rollout restart deploy/kiali-operator` + verify the POD |
+| kiali config-only changes update the ConfigMap without rolling the pod | verify the LIVE value empirically; `rollout restart deploy/kiali` if stale |
+| flux 2.10.x doesn't auto-trigger dependents on dependency flips | GONE with the layered design — no dependency chain exists |
+| `--with-source` reconciles race the artifact fetch (three stale-artifact failures in one afternoon) | reconcile the SOURCE, verify the artifact revision, THEN the Kustomization |
+| SOPS MAC covers metadata; a failed `sops -e > target` truncates the file | decrypt → edit → re-encrypt via `.keys/` scratch; dotfile scratch is gate-ignored, tree scratch breaks the gate |
+| A layer KS without `spec.decryption` applied the `.enc.yaml` secrets as ciphertext (live-caught twice) | every KS that syncs encrypted files carries its own decryption in its CR; the C9 grep is mandatory after any layering change |
+| New cluster = new LB address (dead DNS; ACME starves) + the DENY range hardcoded an old pool (403s) | verify the LB in range BEFORE the first cert; the DENY range is a per-cluster value (lb-range.yaml) |
+| The PROXY-protocol annotation chain is inert on this istio build | documented as-is; reason about DENY sources as the raw TCP peer |
+| The kiali CRD has no auth.openid.client_secret — deployment.secret_name IS the mount path | the confidential-client recipe rides the component |
+| The `groups` client scope must be a DEFAULT scope on every keycloak client | the console checklist per client (§1) |
+| Cross-ns route→ListenerSet attachment does not work on this istio build | ListenerSet + route always same-ns (the app component owns both) |
+| Gateway API demands the ReferenceGrant in the SECRET's namespace | same-ns certRefs only (the one documented exception: a future shared wildcard cert) |
+| Dotted-URL keys break under flux SSA | openid via real DNS, always |
+| A FluxInstance in a foreign namespace is accepted by the API (the CEL pins only the NAME to `flux`) and silently ignored — the operator watches only its RUNTIME_NAMESPACE (3-minute live demo, zero status) | one operator, one instance, one namespace: remote clusters are managed by kubeConfig'd resources, never by extra FluxInstances |
+| The second-operator experiment: its FluxInstance finalizer deleted the CLUSTER-SCOPED flux CRDs (its components' set) → CRD garbage-collection wiped the hub's Kustomizations + source objects mid-flight, and its `--watch-all-namespaces` controllers had rewritten the root GitRepository's artifact URL to their own (dead) service; the hub self-recovered via the FI re-render + the git-declared layers re-applying (zero churn — istiod uptime unchanged) | NEVER a second flux-operator or FluxInstance on the hub; the recovery shape (trigger the FI reconcile, git re-applies the layers, SSA adopts the live objects) is the design's own incident path |
+
+## 10. Standing up a SPOKE (hub-managed — zero flux on the spoke)
+
+The canonical flux hub-spoke shape: everything the spoke owns on
+the hub lives in a namespace named after it; the spoke itself gets
+namespaces, helm releases and CRs — never a flux object.
+
+### Git (the whole bootstrap — nothing to run on the spoke)
+
+1. Copy `clusters/k8x0t/spokes/k8x0s/` →
+   `clusters/k8x0t/spokes/<name>/` and set the per-spoke values: the
+   Namespace name; the three KS CRs' namespace + the base KS's
+   `targetNamespace`; the kubeconfig Secret's namespace. The KS
+   paths POINT AT THE SHARED PROFILE (`../_profile/*`) — a standard
+   spoke writes NO content, and the Secret name stays
+   `spoke-kubeconfig` (fixed; the per-spoke namespace
+   disambiguates). List the dir in
+   `clusters/k8x0t/spokes/kustomization.yaml`.
+2. A spoke that needs DIFFERENT content does not fork the profile:
+   create thin per-spoke build dirs that include the profile and
+   override (kustomize composition), and point that spoke's KS CRs
+   at them instead.
+3. Mint the spoke kubeconfig (the KaaS `customer-admin` token —
+   check its JWT `exp`; rotate by re-running this step before it
+   expires) and sops it over the wiring's `kubeconfig.enc.yaml`
+   (the `.keys/` round-trip; plaintext input ends in `.enc.yaml`).
+4. `make check`, commit the EXPLICIT paths, push. The spokes layer
+   converges: namespace → kubeconfig secret (decrypted in-flight) →
+   the three KSs.
+
+### Convergence + verification
+
+- `crds` applies instantly (the profile's namespace files +
+  vendored gateway-api CRDs on the spoke). `base` applies hub-side
+  instantly — the HUB's helm-controller then installs into the
+  spoke through `spec.kubeConfig`. `components` retry-converges
+  once the base layer's CRDs register on the spoke (~minutes on a
+  cold spoke).
+- Hub: `kubectl -n <name> get ks` (three, Ready) and
+  `flux -n <name> get hr` (the spoke's releases, hub-side).
+- Spoke: `helm ls -A` (the platform releases), the platform pods
+  (istiod/cni/ztunnel, cert-manager, vm-operator), the CRs (Gateway,
+  the CA chain, VMSingle) — and ZERO flux objects:
+  `kubectl get gitrepository,ocirepository,helmrelease,kustomization -A`
+  returns nothing.
+- The first exposed host: verify the DENY admits the LB's SNAT pool
+  (403 through the gateway = the pool drifted — fix the component
+  default; no per-cluster patches exist; RUNBOOK §5).
+
+### Decommission + rotation (manual — everything is prune: false)
+
+- Removing a spoke from git does NOT delete anything anywhere:
+  delete the hub KSs (`kubectl -n <name> delete ks` — the spoke
+  objects survive, prune: false), then clean the spoke cluster
+  itself (or delete the cluster), then the hub namespace.
+- Rotating the kubeconfig = sops the new one over the same
+  `kubeconfig.enc.yaml`, push — the spokes layer re-applies the
+  secret and the controllers pick it up on their next reconcile.
+
+## 11. Cutover from v2 (the zero-churn path)
+
+v2 keeps running while v3 is built; the cutover is ONE object on
+the hub: re-point the FluxInstance's `spec.sync` (url + path) at
+the v3 remote. The generated root Kustomization re-syncs, the
+layers re-apply, SSA adopts every live object — zero churn (the
+path proven through four v2 restructures).
+
+- The spoke kubeconfig Secret is RE-NAMED in v3 (`spoke-kubeconfig`,
+  fixed): the new secret applies alongside the old one, and the KS
+  CRs switch their `kubeConfig.secretRef` in the same push — then
+  delete the old secret manually (everything is prune: false).
+- Same CR names + namespaces throughout: the new repo's objects
+  SSA-merge over the live ones. No orphans, no re-installs — watch
+  one full interval, then freeze v2 (archived, not deleted).
+

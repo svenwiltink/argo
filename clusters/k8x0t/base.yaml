@@ -1,0 +1,31 @@
+# THE BASE KUSTOMIZATION — the platform layer (istio, the vendored
+# gateway-api CRDs, cert-manager, the gateway, the acme-solver +
+# THIS cluster's LB SNAT range patch) on its OWN Flux Kustomization,
+# with prune DISABLED: a root-KS event (deletion, transition, another
+# self-prune accident) can never cascade into the platform — a
+# prune:false Kustomization's deletion leaves its objects in place
+# (live-proven). The flip side: an object REMOVED from base/ is NOT
+# auto-pruned — clean it up manually when base/ ever sheds a part.
+# Applied BY the root Kustomization (this CR lives in the cluster
+# dir, not in its own path — no self-inclusion); reconciles
+# immediately on creation or spec change. No decryption: base/
+# carries no encrypted files — the root Kustomization's decryption
+# (via the FluxInstance's kustomize.patches) is what the apps need.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: base
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./clusters/k8x0t/base
+  prune: false
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
