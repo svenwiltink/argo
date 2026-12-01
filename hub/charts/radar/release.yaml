@@ -45,18 +45,18 @@ spec:
     rbac:
       # NO writes, NO exec, NO logs, NO secret values, NO traffic:
       # a read-only GitOps window
-      helm: false
+      helm: true
       selfUpgrade: false
       secrets: false
-      viewRBAC: false
-      viewWebhooks: false
-      viewAdmissionPolicies: false
-      viewNodeRuntime: false
+      viewRBAC: true
+      viewWebhooks: true
+      viewAdmissionPolicies: true
+      viewNodeRuntime: true
       podExec: false
-      podLogs: false
+      podLogs: true
       portForward: false
-      traffic: false
-      metrics: false
+      traffic: true
+      metrics: true
       crdGroups:
         all: false
         agentSandbox: false
@@ -66,8 +66,8 @@ spec:
         argo: false
         awsNetworkPolicy: false
         awx: false
-        calico: false
-        certManager: false
+        calico: true
+        certManager: true
         cilium: false
         cloudnativePg: false
         clusterApi: false
@@ -82,10 +82,10 @@ spec:
         externalSecrets: false
         flux: true
         fluxOperator: true
-        gatewayApi: false
+        gatewayApi: true
         gcpMonitoring: false
         grafana: false
-        istio: false
+        istio: true
         jobset: false
         kaiScheduler: false
         kaito: false
@@ -126,7 +126,33 @@ spec:
         velero: false
         verticalPodAutoscaler: false
         volcano: false
-        volumeSnapshots: false
+        volumeSnapshots: true
+        # the vm operator's OWN group (this hub has NO monitoring.coreos.com
+        # CRDs — the vm-operator renders its own; listed manually)
+        additionalCrdGroups:
+          - operator.victoriametrics.com
+    # THE COMPONENTS the hub can support: the traffic (the vm single is
+    # prometheus-compatible — kiali's proven URL), the event timeline on
+    # sqlite (a PVC survives restarts), the MCP server + its OIDC door
+    # (remote AI clients; the docs' constraints hold: standalone OIDC,
+    # one replica, HTTPS callback). Control surfaces stay OFF (exec,
+    # port-forward, secret values, self-upgrade): reads only.
+    traffic:
+      prometheusUrl: http://vmsingle-internalmetrics.victoriametrics.svc:8429
+    timeline:
+      storage: sqlite
+      dbPath: /data/timeline.db
+      retention: 720h
+    persistence:
+      enabled: true
+      size: 1Gi
+    mcp:
+      enabled: true
+      oauth:
+        enabled: true
+    helm:
+      ociSources:
+        - oci://ghcr.io/stefanprodan/charts
     resources:
       requests:
         cpu: 25m
