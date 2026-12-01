@@ -1,0 +1,18 @@
+# k8x0s's INPUT PROVIDER — the spoke's entry in the fleet's wiring.
+# The ResourceSet collects every provider labeled
+# app.kubernetes.io/part-of: spoke-wiring; this object IS the spoke's
+# input (the RS template interpolates << inputs.name >> from it).
+# Onboarding = this file + the identity/credential pair + the two
+# opt-in dirs; the RS never changes. Decommissioning = delete the
+# spoke dir — the provider goes, the RS GCs the rendered wiring.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: k8x0s
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/part-of: spoke-wiring
+spec:
+  type: Static
+  defaultValues:
+    name: k8x0s

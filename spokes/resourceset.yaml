@@ -24,8 +24,15 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: spoke-wiring
-  inputs:
-    - name: k8x0s
+  # THE INPUTS COME FROM THE PER-SPOKE PROVIDERS: every
+  # ResourceSetInputProvider labeled app.kubernetes.io/part-of:
+  # spoke-wiring (one per spoke dir, type Static, carrying the spoke's
+  # name) — onboarding a spoke never touches this template; removing
+  # a provider GCs that spoke's rendered wiring.
+  inputsFrom:
+    - selector:
+        matchLabels:
+          app.kubernetes.io/part-of: spoke-wiring
   resources:
     # ---- the platform pair (prune: false — incident-proofed) ----
     - apiVersion: kustomize.toolkit.fluxcd.io/v1

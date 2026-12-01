@@ -28,7 +28,27 @@ def main() -> int:
     doc = json.loads(raw)
     spec = doc["spec"]
     resources = spec["resources"]
-    inputs = spec["inputs"]
+    # the inputs come from the per-spoke providers (spec.inputsFrom ->
+    # every spokes/*/input-provider.yaml, type Static): gather their
+    # defaultValues; a provider missing `name` fails the walls below
+    # (its markers stay unresolved in the render)
+    import glob
+
+    inputs = []
+    for f in sorted(glob.glob("spokes/*/input-provider.yaml")):
+        praw = subprocess.run(
+            ["yq", "-o=json", ".", f], capture_output=True, text=True, check=True
+        ).stdout
+        pdoc = json.loads(praw)
+        vals = dict(pdoc.get("spec", {}).get("defaultValues", {}))
+        if "name" not in vals:
+            print(f"RS-RENDER FAILED: provider {f} carries no defaultValues.name")
+            fail = 1
+            continue
+        inputs.append(vals)
+    if not inputs:
+        print("RS-RENDER FAILED: no input providers found under spokes/*/")
+        return 1
     tmpl_count = len(resources)
     marker = re.compile(r"<<\s*inputs\.(\w+)\s*>>")
 
