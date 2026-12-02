@@ -24,6 +24,7 @@ spec:
     - https://victoriametrics.github.io/helm-charts
     - https://kiali.org/helm-charts
     - ghcr.io
+    - https://github.com/cert-manager/cert-manager.git
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"
