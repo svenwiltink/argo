@@ -18,7 +18,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/chart/spec/version
-        value: 1.31.x
+        value: 1.31.0-rc.0
   - target:
       group: helm.toolkit.fluxcd.io
       kind: HelmRelease
@@ -26,7 +26,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/chart/spec/version
-        value: 1.31.x
+        value: 1.31.0-rc.0
   - target:
       group: helm.toolkit.fluxcd.io
       kind: HelmRelease
@@ -34,7 +34,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/chart/spec/version
-        value: 1.31.x
+        value: 1.31.0-rc.0
   - target:
       group: helm.toolkit.fluxcd.io
       kind: HelmRelease
@@ -42,4 +42,4 @@ patches:
     patch: |-
       - op: replace
         path: /spec/chart/spec/version
-        value: 1.31.x
+        value: 1.31.0-rc.0
