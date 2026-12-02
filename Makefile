@@ -74,4 +74,4 @@ sops-verify:
 # top of scripts/appset-render.py.
 
 appset-render:
-	python3 scripts/appset-render.py
+	@python3 scripts/appset-render.py
