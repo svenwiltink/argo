@@ -5,14 +5,14 @@
 # cluster could already decrypt everything; an orphaned `banananana`
 # key still rides every envelope). ONE key makes the policy honest.
 #
-# The private key lives in .keys/flux.agekey (gitignored) and in EVERY
-# cluster's flux-system/sops-age secret. Onboarding a cluster = create
-# that ONE secret — no .sops.yaml edits, no updatekeys sweeps, no orphan
-# keys. Rotation (rare, fleet-coordinated): age-keygen a new fleet key
-# → `sops updatekeys` every .enc.yaml → swap every cluster's sops-age
-# secret.
+# The private key lives in .keys/flux.agekey (gitignored) and in the
+# HUB's argocd/sops-age secret (the repo-server decrypts at render
+# time — bootstrap/argocd-values.yaml; spokes carry NO key, ArgoCD
+# renders everything hub-side). Rotation (rare, fleet-coordinated):
+# age-keygen a new fleet key → `sops updatekeys` every .enc.yaml →
+# swap the hub's sops-age secret.
 #
-# Trade-off (accepted): compromise of any one cluster's flux reads all
+# Trade-off (accepted): compromise of the hub reads all
 # secrets repo-wide — identical blast radius to the experiment, minus
 # the ceremony. Per-cluster isolation, if ever wanted, is a scoping
 # change here + one updatekeys sweep — not a re-architecture.

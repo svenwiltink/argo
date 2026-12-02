@@ -1,17 +1,16 @@
-# THE SPOKE-SIDE PLATFORM — applied to every spoke by the platform
-# KS (rendered by the ResourceSet): the namespaces (the platform
-# helm creates its releases into them), the gateway-api CRDs, and the ztunnel relay (the spoke's ONLY telemetry: the
-# ambient L4 series, remote-written to the hub — RUNBOOK §12).
-# The kiali reader RBAC LEFT this build: it rides the RS-rendered
-# kiali-remote KS, sourced from the AG-composed artifact
-# (spokes/artifact-generator.yaml) — content-addressed, reconciling
-# per spoke only when the RBAC itself changes. Plain objects only —
-# the RS's platform helm installs everything else.
+# THE SPOKE-SIDE PLATFORM — applied to every registered spoke by the
+# platform APPLICATIONSET (spokes/appsets/platform.yaml, one app per
+# spokes/clusters/*/values.yaml, destination = the spoke's cluster
+# secret): the platform namespaces (LABELS included — ArgoCD's
+# CreateNamespace creates bare namespaces, so the ambient enrollment
+# needs these files) + the ztunnel relay (the spoke's ONLY telemetry:
+# the ambient L4 series, remote-written to the hub relay — the
+# RUNBOOK's observability section). Plain objects only; the base
+# appsets install the platform helm.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../base/mesh/istio/namespace.yaml
-  - ../../base/cert-manager/namespace.yaml
-  - ../../base/vm-operator/namespace.yaml
+  - namespaces/istio-system.yaml
+  - namespaces/cert-manager.yaml
+  - namespaces/victoriametrics.yaml
   - ../../components/ztunnel-relay
-  - radar-reader-rbac.yaml

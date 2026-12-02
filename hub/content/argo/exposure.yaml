@@ -75,7 +75,8 @@ spec:
 # The gateway is deny-by-default: every exposed host = one ALLOW
 # entry (bare-host covers :443 + the :80 ACME solver routes).
 # EXPLICIT istio-ingress ns: a Gateway-targeted ALLOW binds ONLY in
-# the Gateway's namespace (the stale-name lesson, RUNBOOK §9).
+# the Gateway's namespace (the stale-name lesson — the RUNBOOK's
+# incident ledger).
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:

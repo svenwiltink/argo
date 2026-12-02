@@ -1,5 +1,5 @@
 # The Kiali CR — the cluster's OPT-IN to running a kiali server (the
-# operator comes from hub/charts/kiali-operator and deploys nothing by
+# operator is its own app (hub-kiali-operator) and deploys nothing by
 # itself). Full spec, no kustomize patches — what you read is what
 # runs. kiali gates ITSELF (auth.strategy openid, its own keycloak
 # login) — authservice is NOT in front of this host.
@@ -16,10 +16,8 @@
 #     headers and leaks its :20001 listen port into the post-login
 #     redirect.
 #   * external_services.prometheus: k8x0t scrapes via the
-#     VictoriaMetrics stack, PORTED into v2 at apps/victoriametrics/
-#     (the only v1 component adopted back — decision Nov 30: VM only;
-#     k8xq5 keeps the v1 repo as is). Its single-node query API is
-#     Prometheus-compatible.
+#     VictoriaMetrics stack (hub/content/vm-stack). Its single-node
+#     query API is Prometheus-compatible.
 apiVersion: kiali.io/v1alpha1
 kind: Kiali
 metadata:

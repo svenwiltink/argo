@@ -1,8 +1,9 @@
 # The telemetry relay: the ONE hub endpoint a spoke writes to. A
 # LoadBalancer in front of vmsingle for the spoke vmagents'
 # remote_write (VM-native aggregation — replaces prometheus
-# federation; the series carry a `cluster` relabel added per spoke on
-# its plain KS). loadBalancerSourceRanges pins ingest to the TransIP
+# federation; the series carry a per-spoke `cluster` stamp whose v4
+# vehicle is TBD at first spoke — see components/ztunnel-relay).
+# loadBalancerSourceRanges pins ingest to the TransIP
 # edge SNAT pool (89.41.168.0/26) — the pool every spoke's egress
 # presents (the same pool the gateway DENY trusts). PoC-grade caveat:
 # if the TransIP CCM ignores source ranges the port is semi-public;

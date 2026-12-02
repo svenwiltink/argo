@@ -3,8 +3,13 @@
 # STRAIGHT to the hub relay LB. No local store — the spoke keeps no
 # metrics; the hub vmsingle is the fleet's single endpoint. A
 # PLATFORM component (rides spokes/platform for every standard
-# spoke); the per-spoke `cluster` stamp is NOT here — the
-# ResourceSet's platform KS patches it per input.
+# spoke). TWO things are NOT here on purpose:
+#   * the per-spoke `cluster` stamp — v3's RS patch vehicle is gone
+#     and no v4 vehicle exists yet; solve at the first spoke's
+#     onboarding (candidate: the platform appset's kustomize patch).
+#     An unstamped spoke cannot be boxed in the fleet graph.
+#   * the relay VIP — vmagent.yaml's remoteWrite URL pins the HUB's
+#     relay LB; re-point it after any hub LB rebuild.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

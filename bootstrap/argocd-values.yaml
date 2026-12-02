@@ -68,8 +68,8 @@ repoServer:
 configs:
   # the git repo credential: ArgoCD auto-discovers repo secrets —
   # the installer creates it (never in git):
-  #   kubectl -n argocd create secret generic argocd-repo-creds-fleet \
-  #     --from-file=sshPrivateKey=deploykey.flux2 \
+  #   kubectl -n argocd create secret generic argocd-repo-flux2 \
+  #     --from-file=sshPrivateKey=deploykey \
   #     --from-literal=url=ssh://git@github.com/svenwiltink/flux2.git \
   #     --from-literal=type=git \
   #     --from-file=sshKnownHosts=known_hosts  # ssh-keyscan github.com

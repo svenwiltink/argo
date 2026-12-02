@@ -64,7 +64,7 @@ waves).
 | root Kustomization → ./hub | the ROOT APPLICATION (app-of-apps: the hub levels + the wiring ApplicationSets) |
 | GitRepository + deploykey | ArgoCD's repo connection (the same SSH deploykey, a repo credential) |
 | **the RSIP registration + the ONE manual apply (the cold-start deadlock)** | **GONE**: the git-directory ApplicationSet generator scans the repo — the dir IS the registration, no provider object, no bootstrap circle |
-| three ResourceSets (identity/platform/addons) rendering per input | three ApplicationSets over `spokes/clusters/*`, go-templated per level |
+| three ResourceSets (identity/platform/addons) rendering per input | five ApplicationSets (identity/platform/base/charts/plain) over `spokes/clusters/*`, go-templated per level |
 | the spoke's kubeconfig → kubeConfig'd KSs | the spoke's kubeconfig → the CLUSTER SECRET (the destination); Applications target `{{.path.basename}}` |
 | hub-side HelmReleases + `spec.kubeConfig` (the injection vehicle) | **GONE**: ArgoCD renders helm → manifests → applies to the destination; NO HelmRelease objects exist anywhere |
 | `<< if inputs.baseOverride >>` (the RS conditional path) | the spoke's `values.yaml` + go-template conditionals in the appset ({{ if .values.istioVersion }} …) |
@@ -145,7 +145,7 @@ hub's API — ArgoCD validates against the DESTINATION's API)
 | base (spokes) | helm: the istio/cert-manager/vm-operator charts (base/ values files); **prune:false + preserve:true** | **false** | the spoke |
 | charts (spokes) | the spoke's opt-in helm | **true** | the spoke |
 | plain (spokes) | the spoke's opt-in kustomize (incl. components/gateway-public) | **true** | the spoke |
-| the hub's levels | hub/crds..plain (same content as v3) | as v3 | the hub (in-cluster) |
+| the hub's own apps | hand-written Applications (hub/apps/{platform,content}.yaml) + payloads in hub/content/* | prune:false (platform) / prune:true (content) | the hub (in-cluster) |
 
 ## The tree
 
@@ -171,7 +171,7 @@ flux2 (v4)
     │                             addons — git-directory generators over
     │                             spokes/clusters/*, go-templated per level
     └── clusters/
-        └── k8x0s/                ★ A SPOKE:
+        └── <name>/               ★ A SPOKE (empty = a hub-only fleet):
             ├── cluster-secret.enc.yaml  the sops'd kubeconfig AS an ArgoCD
             │                          cluster secret (the destination)
             ├── values.yaml             the spoke's REGISTRATION VALUES

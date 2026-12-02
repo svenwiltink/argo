@@ -1,5 +1,5 @@
 # TLS cert for kiali.k8x0t.svenwiltink.nl — issued by cert-manager
-# via the letsencrypt-prod ClusterIssuer (base/cert-manager). The
+# via the letsencrypt-prod ClusterIssuer (hub/content/issuer). The
 # Certificate — and the Secret it issues — live HERE, in the SAME
 # NAMESPACE as the ListenerSet that references them (kiali's own
 # istio-system): a same-ns certRef needs NO ReferenceGrant (v2 rule:
@@ -7,8 +7,8 @@
 # (not the gateway shim): the shim only watches Gateway listeners,
 # and this hostname lives on a ListenerSet. ACME HTTP-01: the solver's
 # challenge route materializes in THIS namespace and attaches to the
-# `public` Gateway's hostname-less :80 (allowedRoutes: All); the
-# gateway→solver hop is admitted by base/acme-solver's CNP.
+# `istio-public` Gateway's hostname-less :80 (allowedRoutes: All); the
+# gateway→solver hop is admitted by the issuer dir's CNP.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

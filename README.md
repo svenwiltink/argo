@@ -20,10 +20,11 @@ hub/          the root Application's payload (the app-of-apps)
 spokes/appsets/   THE WIRING: identity / platform / base / charts /
               plain — git generators over spokes/clusters/*
 spokes/platform/  the shared spoke-side platform (VERBATIM from v3)
-spokes/clusters/k8x0s/   a spoke: values.yaml (the registration +
+spokes/clusters/<name>/  a spoke: values.yaml (the registration +
               the optional version pins) + cluster-secret.enc.yaml
               (the credential) + charts/ + plain/ (the opt-ins)
-base/         the platform's helm VALUES (no HelmRelease objects)
+base/         the platform's helm VALUES (pure values — the spoke
+              namespaces ride spokes/platform/namespaces/)
 components/   gateway-public + ztunnel-relay (VERBATIM from v3)
 ```
 
@@ -52,5 +53,5 @@ v1 deploykey leak — `.gitignore` carries the discipline here from
 birth).
 
 The v3 record (flux wiring, RSs, the two old clusters) lives in
-git history; the RUNBOOK's incident ledger (§9) still applies —
-its walls are engine-agnostic.
+git history; the RUNBOOK is v4-shape: the procedures' detail, the
+standing checks, the incident ledger.

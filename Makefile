@@ -29,9 +29,11 @@ build:
 	done
 	@echo "  (ksops dirs build only in ArgoCD's repo-server; sops-verify covers them)"
 	@for d in $(SPOKE_DIRS); do \
-	  [ -d spokes/clusters/$$d/plain ] && \
-	    $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone \
-	      spokes/clusters/$$d/plain > /dev/null || true; \
+	  p=spokes/clusters/$$d/plain; \
+	  [ -f "$$p/kustomization.yaml" ] || continue; \
+	  grep -q 'ksops' "$$p/kustomization.yaml" && continue; \
+	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$p" > /dev/null \
+	    || { echo "build: FAIL $$p" >&2; exit 1; }; \
 	done
 
 # THE NS WALL — no kustomize-level namespace transformers; explicit

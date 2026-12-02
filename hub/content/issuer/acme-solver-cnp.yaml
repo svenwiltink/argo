@@ -1,23 +1,19 @@
 # Cluster-scoped ACME solver admission — the cert-manager HTTP-01 fix.
 #
-# WHY: the flux-operator GENERATES NetworkPolicies for its distribution
-# (allow-egress/allow-scraping/allow-webhooks — no chart or CRD knob
-# disables them) whose empty podSelectors make every flux-system pod's
-# ingress deny-by-default. cert-manager's per-challenge ACME solver
-# pods (labels acme.cert-manager.io/http01-solver=true, listening on
-# :8089) land in that namespace and are caught: the gateway's
-# connection to the solver is dropped, the self-check dies, the cert
-# never issues. Namespaced fixes can't help (the operator owns those
-# policies and rewrites them), so this ClusterNetworkPolicy (Admin
+# WHY (the generic guarantee): a per-challenge ACME solver pod
+# (labels acme.cert-manager.io/http01-solver=true, listening on
+# :8089) can be caught by ANY namespaced deny in the namespace the
+# challenge solves in — and namespaced fixes can't help (whatever
+# owns the deny rewrites them). This ClusterNetworkPolicy (Admin
 # tier — evaluated BEFORE all NetworkPolicies; an Accept rule
 # overrides the namespaced deny) admits the gateway → solver hop
-# cluster-wide, for every namespace a challenge may ever be solved in.
+# cluster-wide, for every namespace a challenge may ever be solved
+# in.
 #
-# REQUIRES the policy.networking.k8s.io CNP CRD (calico >= 3.32 ships
-# and enforces it) — a HARD v2 prerequisite (RUNBOOK step 1). This
-# file is the exact fix that sat uncommitted through three ships in
-# the experiment: it ships in base, and `make check` renders
-# it with every build.
+# REQUIRES the policy.networking.k8s.io CNP CRD (calico >= 3.32
+# ships and enforces it) — a HARD bootstrap prerequisite on any
+# LE-issuing cluster (RUNBOOK §1). `make check` renders it with
+# every build.
 apiVersion: policy.networking.k8s.io/v1alpha2
 kind: ClusterNetworkPolicy
 metadata:
