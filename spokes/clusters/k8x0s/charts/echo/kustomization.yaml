@@ -1,0 +1,12 @@
+# The echo's full set — the ambient namespace, the workload, the
+# exposure, AND the ReferenceGrant (which lands in istio-ingress:
+# objects span namespaces, every one explicit — the ns wall).
+# NO ksops: everything here is plain; the shared secret it references
+# is deployed by the certs concern, not copied here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - workload.yaml
+  - referencegrant.yaml
+  - exposure.yaml

@@ -1,0 +1,9 @@
+# The banaan namespace — ambient-enrolled (the fleet convention: the
+# app pods join the mesh; the north-south gateway path stays
+# un-captured and the app-side L4 telemetry flows).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: banaan
+  labels:
+    istio.io/dataplane-mode: ambient

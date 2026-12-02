@@ -1,0 +1,25 @@
+# THE SHARED-CERT EXCEPTION, REALIZED (the v3 ledger's promised
+# shape): the banaan wildcard TLS pair lives ONCE in istio-ingress
+# (the cluster's certs set — hub/apps/certs.yaml, the certs appset)
+# and a workload namespace references it CROSS-NAMESPACE through a
+# ReferenceGrant (charts/echo/referencegrant.yaml: istio-ingress
+# grants the banaan ns the banaan-wildcard Secret). One cert, many
+# namespaces, explicit grants — the per-app Certificate stays the
+# default for LE-backed hosts; this is the internal-tier path.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: banaan-wildcard-to-banaan
+  namespace: istio-ingress
+spec:
+  # WHO may reference: the banaan namespace's ListenerSets
+  from:
+    - group: ""
+      kind: Namespace
+      name: banaan
+  # WHAT they may reference: the shared wildcard secret, and nothing
+  # else in this namespace
+  to:
+    - group: ""
+      kind: Secret
+      name: banaan-wildcard

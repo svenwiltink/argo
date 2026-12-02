@@ -1,0 +1,40 @@
+# The echo workload — jmalloc/echo-server (v0.3.7, pinned): echoes
+# the request line, headers and body; a /healthz for the probes.
+# The fleet's smallest useful probe app.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: banaan
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: echo
+          image: jmalloc/echo-server:v0.3.7
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: banaan
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

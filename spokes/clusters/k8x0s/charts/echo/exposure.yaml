@@ -1,0 +1,76 @@
+# The echo's listener on the shared `istio-public` gateway — in the
+# app's OWN namespace (same-ns route attachment, the istio rule),
+# with the CROSS-NAMESPACE certificateRef the ReferenceGrant
+# unlocks: the banaan-wildcard Secret in istio-ingress.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: echo
+  namespace: banaan
+spec:
+  parentRef:
+    name: istio-public
+    namespace: istio-ingress
+    kind: Gateway
+    group: gateway.networking.k8s.io
+  listeners:
+  - name: https
+    hostname: echo.banaan.k8x0t.svenwiltink.nl
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      # cross-ns: allowed by istio-ingress's ReferenceGrant (the
+      # shared-cert exception; without the grant the listener is
+      # refused and the route never attaches)
+      - name: banaan-wildcard
+        namespace: istio-ingress
+        group: ""
+        kind: Secret
+    allowedRoutes:
+      namespaces:
+        from: Same
+---
+# The route, same-ns to its ListenerSet (EXPLICIT namespace — the
+# resolver wall) → the echo service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: echo
+  namespace: banaan
+  annotations:
+    # the ListenerSet parentRef trips ArgoCD's gateway-api validation
+    # (it predates the kind) — skip it; the shape is live-proven.
+    argocd.argoproj.io/sync-options: Validate=false
+spec:
+  parentRefs:
+  - name: echo
+    namespace: banaan
+    kind: ListenerSet
+    group: gateway.networking.k8s.io
+    sectionName: https
+  hostnames:
+  - echo.banaan.k8x0t.svenwiltink.nl
+  rules:
+  - backendRefs:
+    - name: echo
+      port: 80
+---
+# The gateway is deny-by-default: every exposed host = one ALLOW
+# entry, in the GATEWAY's namespace (the stale-name lesson).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: echo-allow
+  namespace: istio-ingress
+spec:
+  targetRef:
+    kind: Gateway
+    group: gateway.networking.k8s.io
+    name: istio-public
+  action: ALLOW
+  rules:
+  - to:
+    - operation:
+        hosts: ["echo.banaan.k8x0t.svenwiltink.nl"]

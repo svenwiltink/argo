@@ -9,3 +9,4 @@ kind: Kustomization
 resources:
   - kiali.yaml
   - podinfo.yaml
+  - echo.yaml

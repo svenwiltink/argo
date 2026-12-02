@@ -1,0 +1,31 @@
+# THE ECHO APP, k8x0s — the single-app law (one app owns the workload
+# AND its reachability), kustomize-only: the chart-free variant
+# (charts/echo/ carries the deployment/service beside the exposure).
+# THE POINT OF THIS APP: the shared-cert exception — the banaan
+# wildcard (istio-ingress) referenced CROSS-NAMESPACE by the banaan
+# ns's ListenerSet through the ReferenceGrant.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8x0s-echo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: k8x0s
+  source:
+    repoURL: ssh://git@github.com/svenwiltink/flux2.git
+    targetRevision: main
+    path: spokes/clusters/k8x0s/charts/echo
+  destination:
+    name: k8x0s
+    namespace: banaan
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
