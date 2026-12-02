@@ -1,9 +1,10 @@
-# RUNBOOK — bootstrapping a cluster from this repo
+# RUNBOOK — the fleet GitOps runbook
 
-The ordered procedure for standing up a v2 cluster — the trimmed,
-updated successor of the experiment's newcluster.md. The git side:
-copy `clusters/k8x0t/` (the newest cluster) and sweep its tokens; the
-cluster side is below, in order.
+The fleet has exactly TWO procedures — everything else is the
+mechanics (§1–§6), the detail (§10–§12), the wiring inputs (§13) or
+the incident ledger (§9) behind them. `make check` gates EVERY push
+in both. (This file superseded the v2-era "copy clusters/k8x0t/"
+bootstrap; the v2 record survives in git history — tag v1.)
 
 > **Keycloak mutations: in-pod kcadm** (supersedes the console-only era,
 > 2026-12-01 — live-proven with radar's client). `KUBECONFIG=~/.kube/fluxtest-k8xq5`
@@ -16,6 +17,81 @@ cluster side is below, in order.
 > or the OIDC groups claim stays empty and every group-gated binding matches nothing.
 > writes in the bootstrap path — every client/redirect/scope change
 > is admin-console work.
+
+---
+
+## THE TWO PROCEDURES
+
+### Procedure 1 — Deploy a hub
+
+Zero → a serving fleet hub (the k8x0t shape). The mechanics are §1–§4
+(the operator, the two secrets, the FluxInstance); this is the order.
+
+1. **Prereqs** (§1): a TransIP cluster + its kubeconfig
+   (`~/.kube/config-<name>.yml`), the fleet sops key
+   (`.keys/flux.agekey`), the repo (github svenwiltink/flux2, main).
+2. **flux-operator** (§2) + **the two secrets** (§3: the deploykey +
+   `known_hosts`; `sops-age` from `.keys/flux.agekey`).
+3. **The FluxInstance** (§4) — the operator generates the ROOT at
+   path `./hub`: the hub's levels (`crds` → `base` → `charts` →
+   `plain`) + `spokes/` (the three ResourceSets + the shared builds).
+4. **The cold start** (§13's deadlock): with ZERO registrations the
+   RSs go Ready vacuously and GC everything they render — including
+   the identity KS that applies registrations. A hub-only boot is
+   fine (nothing to GC); if the tree already carries registrations,
+   apply ONE by hand (`kubectl -n flux-system apply -f
+   spokes/clusters/<name>/input.yaml`) and the loop self-sustains —
+   every further spoke rides Procedure 2.
+5. **Converge + smoke** (§5): every hub KS True; istiod, cert-manager
+   and vm-operator up; the gateway: the LB IP allocated, then THE
+   LB-RANGE PROBE BEFORE THE FIRST CERT (§5 — 403 through the
+   gateway = the pool drifted). The public gateway itself is the
+   opt-in component (components/gateway-public) included by
+   `hub/plain/gateway/public` — nothing to wire.
+6. **The opt-ins** as needed: kiali (§12: the operator chart, the CR,
+   the MC secret + the reader), radar (the chart + the OIDC + the
+   kubeconfig-dir). The hub-only `TOKEN_AUDIENCES` widening rides
+   `hub/base` (§9's row) — already in the tree.
+
+### Procedure 2 — Add a spoke
+
+A registered spoke → a wired spoke (the k8x0s shape). ONE manual
+step. The detail — convergence, verification, decommission, reset —
+is §10; this is the flow.
+
+1. `mkdir spokes/clusters/<name>/` with the registration trio (§10):
+   `input.yaml` (the RSIP: `name: <name>`; `baseOverride: true`
+   ONLY if the spoke carries a platform overlay — Booleans only),
+   `kubeconfig.enc.yaml` (the sops'd admin kubeconfig — §3's
+   round-trip; the scratch MUST end `.enc.yaml`, never redirect
+   `sops -e > target`), `kustomization.yaml` (the identity build).
+2. The opt-ins: `charts/` (the spoke's helm, hub-side), `plain/`
+   (the spoke-side: the gateway component include (+ any per-spoke
+   patch, e.g. the replica override), the LE issuer, the app
+   exposures), `base/` (ONLY with baseOverride: the
+   `../../../../base` include FIRST, then the patches — the gate
+   enforces both rules).
+3. `make check` (renders every build + every RS per registration),
+   commit the EXPLICIT paths (never `git add -A`), push.
+4. **THE ONE MANUAL APPLY** (§10): `kubectl -n flux-system apply -f
+   spokes/clusters/<name>/input.yaml` — the cold-start break. The
+   RSs then render SEVEN objects (§10) and the platform installs
+   through the kubeConfig-injected helm (the fleet version, or the
+   spoke's own overlay).
+5. **Verify** (§10): the five KSs True; ZERO flux on the spoke; the
+   platform pods; the ztunnel relay (fresh `cluster=<name>` series
+   on the hub vmsingle); the LB-range probe BEFORE the first cert.
+6. **The observability wiring** (the reader rules, §9/§12): the
+   RS-rendered kiali-remote HR creates the reader SA — MINT the
+   reader token (`kubectl --kubeconfig <spoke> -n istio-system create
+   token kiali --audience=<the spoke's API URL> --duration=8760h`)
+   and ship it via the kiali-multi-cluster-secret round-trip;
+   RE-MINT ON ANY READER-OBJECT CHANGE (the uid-binding row). Radar:
+   the same reader as a file in radar-kubeconfigs. The BOTH-halves
+   RBAC (the reader's impersonate + the flux-admin group binding)
+   rides `spokes/platform` automatically.
+7. **Decommission** = `git rm -r` the dir (§10) + drop the kiali
+   secret's key + the radar kubeconfig file.
 
 ---
 
@@ -91,8 +167,10 @@ kubectl apply -f <name>-bootstrap.yaml
 ```
 
 The operator deploys the flux controllers **and** generates the root
-GitRepository + root Kustomization at path `clusters/<name>`. Zero
-imperative steps beyond this apply.
+GitRepository + root Kustomization — at path `./hub` since the v3
+flatten (the v2-era `clusters/<name>` path is history; the root is
+cluster-agnostic now, one repo one root). Zero imperative steps
+beyond this apply.
 
 ### What the root applies
 
@@ -447,7 +525,8 @@ Phase A→C.
 | A FluxInstance in a foreign namespace is accepted by the API (the CEL pins only the NAME to `flux`) and silently ignored — the operator watches only its RUNTIME_NAMESPACE (3-minute live demo, zero status) | one operator, one instance, one namespace: remote clusters are managed by kubeConfig'd resources, never by extra FluxInstances |
 | The second-operator experiment: its FluxInstance finalizer deleted the CLUSTER-SCOPED flux CRDs (its components' set) → CRD garbage-collection wiped the hub's Kustomizations + source objects mid-flight, and its `--watch-all-namespaces` controllers had rewritten the root GitRepository's artifact URL to their own (dead) service; the hub self-recovered via the FI re-render + the git-declared layers re-applying (zero churn — istiod uptime unchanged) | NEVER a second flux-operator or FluxInstance on the hub; the recovery shape (trigger the FI reconcile, git re-applies the layers, SSA adopts the live objects) is the design's own incident path |
 
-## 10. Standing up a SPOKE (hub-managed — zero flux on the spoke)
+## 10. Add a spoke — the DETAIL behind Procedure 2
+(hub-managed — zero flux on the spoke)
 
 The canonical flux hub-spoke shape: everything the spoke owns on
 the hub lives in a namespace named after it; the spoke itself gets
@@ -516,8 +595,8 @@ no wiring content.
 ### Decommission + rotation
 
 - Decommissioning a spoke = `git rm -r spokes/clusters/<name>`,
-  push. The chain GCs in order (§13): the AG drops the artifact →
-  the provider drops the input → the ResourceSet garbage-collects
+  push. The chain GCs in order (§13): the identity KS prunes the
+  provider → the ResourceSet garbage-collects
   exactly that input's rendered objects (live-proven: the removed
   input's objects go, the others survive). The `charts`/`plain`
   KS deletions FINALIZE-PRUNE their inventories (the add-ons
