@@ -47,6 +47,13 @@ kind: HTTPRoute
 metadata:
   name: argo
   namespace: argocd
+  annotations:
+    # ArgoCD's gateway-api sync validation predates the LISTENERSET
+    # kind: it cannot resolve the route's ListenerSet parentRef and
+    # fails 'HTTPRoute.gateway.networking.k8s.io "" not found'
+    # (live-proven). Skip the validation — the apply itself is valid
+    # (the v3 shape, live-proven on istio 1.30).
+    argocd.argoproj.io/sync-options: Validate=false
 spec:
   parentRefs:
   - name: argo

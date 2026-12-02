@@ -8,6 +8,10 @@ kind: HTTPRoute
 metadata:
   name: kiali
   namespace: istio-system
+  annotations:
+    # the ListenerSet parentRef trips ArgoCD's gateway-api validation
+    # (it predates the kind) — skip it; the shape is v3-live-proven.
+    argocd.argoproj.io/sync-options: Validate=false
 spec:
   parentRefs:
   - name: kiali
