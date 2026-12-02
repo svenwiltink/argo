@@ -1,0 +1,10 @@
+# ONE CERT, ONE SELF-CONTAINED DIR — cluster-agnostic: base/certs/
+# <cert-name>/ renders exactly this certificate (ksops decrypts at
+# render; the v4 decrypt path). A cluster enrolls in it by naming it
+# in its values.yaml `certs:` list (the appset reads that; NO
+# directory-discovery enrollment — user call). The hub enrolls via
+# hub/apps/certs.yaml (the hub has no values anchor).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generators:
+  - ksops-generator.yaml

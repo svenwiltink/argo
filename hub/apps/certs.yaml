@@ -1,12 +1,7 @@
-# THE HUB'S CERTS APP — the DELIBERATE half of the certs design
-# (user call: "I don't want to enroll all certs automatically" — the
-# directory-generator appset was retired; a certificate set deploys
-# ONLY because a hand-written app exists for the cluster, and within
-# the set ONLY the files listed in the ksops generator deploy. Two
-# explicit steps, zero discovery).
-#
-# The hub's own: base/certs/k8x0t → istio-ingress, the fleet project
-# (hub-only destinations ✓ the in-cluster server).
+# THE HUB'S CERTS APP — the hub's own enrollment (the hub has no
+# spokes/ values anchor; until it does, its certs are this explicit
+# app, mirroring what a spoke declares in its values.yaml `certs:`
+# list — the appset reads that; see spokes/appsets/certs.yaml).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -19,14 +14,14 @@ spec:
   source:
     repoURL: ssh://git@github.com/svenwiltink/flux2.git
     targetRevision: main
-    path: base/certs/k8x0t
+    path: base/certs/banaan-wildcard
   destination:
     server: https://kubernetes.default.svc
     namespace: istio-ingress
   syncPolicy:
     automated:
-      # certs are CONTENT: git-truth (a cert removed from the dir
-      # dies); the prune:false wall protects platform STRUCTURE
+      # certs are CONTENT: git-truth; the prune:false wall protects
+      # platform STRUCTURE
       prune: true
       selfHeal: true
     retry:

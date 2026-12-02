@@ -1,6 +1,0 @@
-apiVersion: ksops.io/v1alpha1
-kind: ksops
-metadata:
-  name: k8x0s-certs
-files:
-  - banaan-wildcard.enc.yaml

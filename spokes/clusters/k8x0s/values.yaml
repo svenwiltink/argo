@@ -6,3 +6,9 @@
 # 1.31.x never matches prereleases).
 name: k8x0s
 # istioVersion: 1.30.x   # the baseOverride door, commented: fleet default
+# THE CERTS THE SPOKE ENROLLS IN (the certs appset's declaration —
+# one app per (cluster, cert); a name must have a base/certs/<name>/
+# dir; absent/empty = no certs): the istio-ingress wildcards this
+# spoke serves.
+certs:
+  - banaan-wildcard

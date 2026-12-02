@@ -72,6 +72,18 @@ def main():
                 fail(f"{name}: values.yaml carries no `name`")
             elif m.group(1) != name:
                 fail(f"{name}: values.yaml name={m.group(1)} != the dir name")
+            # the certs declaration: every listed cert must exist as a
+            # self-contained base/certs/<name>/ dir (the appset renders
+            # that path; a typo would generate a broken app)
+            for cert in re.findall(r"^\s+-\s+(\S+)\s*$", t, re.M):
+                pass  # placeholder guard below (the certs list parse)
+            if "certs:" in t:
+                block = t.split("certs:", 1)[1]
+                names = [l.strip()[2:].strip() for l in block.splitlines()
+                         if l.strip().startswith("- ") and not l.strip().startswith("- istio")]
+                for cert in names:
+                    if not (ROOT / "base" / "certs" / cert / "kustomization.yaml").exists():
+                        fail(f"{name}: cert '{cert}' has no base/certs/{cert}/ dir")
             for key in ("istioVersion", "certManagerVersion", "vmOperatorVersion"):
                 km = re.search(rf"^#\s*{key}:\s*(\S+)|^{key}:\s*(\S+)", t, re.M)
                 if km and km.group(2) and not re.match(r"^[\d.vxA-Z-]+$", km.group(2)):

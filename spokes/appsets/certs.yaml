@@ -1,0 +1,64 @@
+# THE CERTS APPSET — the CLUSTER-DECLARED enrollment (user design):
+# each spoke's values.yaml carries a `certs:` list; the matrix pairs
+# the values anchor with a LIST generator whose elementsYaml is
+# templated FROM that list (the documented Git-Files + List matrix
+# pattern) — ONE APP PER (cluster, cert), deploying base/certs/
+# <cert-name>/ (a self-contained ksops render) to the cluster's
+# istio-ingress ns.
+#
+# NO DISCOVERY: a dir under base/certs/ deploys nowhere until a
+# cluster names it; naming a nonexistent cert is a gate failure
+# (scripts/appset-render). Absent/empty `certs:` = zero apps (the
+# `get` guard — missingkey=error never trips on an optional list).
+# The HUB is not in spokes/ (no values anchor): its certs ride the
+# explicit hub-certs app (hub/apps/certs.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cluster-certs
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: ssh://git@github.com/svenwiltink/flux2.git
+              revision: main
+              files:
+                # the registration anchor — same as platform/base
+                - path: "spokes/clusters/*/values.yaml"
+          - list:
+              # the elements rendered FROM the cluster's own list:
+              # one element per enrolled cert
+              elementsYaml: |2
+                {{- range get . "certs" }}
+                - cert: {{ . }}
+                {{- end }}
+  template:
+    metadata:
+      name: "{{.name}}-cert-{{.cert}}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "3"
+    spec:
+      # the per-spoke admission wall (spokes/clusters/<name>/project.yaml)
+      project: "{{.name}}"
+      source:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        targetRevision: main
+        path: "base/certs/{{.cert}}"
+      destination:
+        name: "{{.name}}"
+        namespace: istio-ingress
+      syncPolicy:
+        automated:
+          # certs are CONTENT: git-truth (a cert unlisted in a
+          # cluster's values dies on that cluster)
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
