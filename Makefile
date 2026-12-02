@@ -21,6 +21,13 @@ build:
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone hub > /dev/null
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone spokes/platform > /dev/null
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone components/gateway-public > /dev/null
+	@for d in hub/content/*/; do \
+	  [ -f "$$d/kustomization.yaml" ] || continue; \
+	  grep -q 'ksops:' "$$d/kustomization.yaml" && continue; \
+	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
+	    || { echo "build: FAIL $$d" >&2; exit 1; }; \
+	done
+	@echo "  (ksops dirs build only in ArgoCD's repo-server; sops-verify covers them)"
 	@for d in $(SPOKE_DIRS); do \
 	  [ -d spokes/clusters/$$d/plain ] && \
 	    $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone \
