@@ -122,7 +122,7 @@ spec:
   source:
     repoURL: https://kiali.org/helm-charts
     chart: kiali-operator
-    targetRevision: "1.x"
+    targetRevision: "2.x"
     helm:
       values: |
         resources:
