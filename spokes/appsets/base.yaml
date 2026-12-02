@@ -206,14 +206,17 @@ spec:
     spec:
       project: fleet
       sources:
-        # NOTE — NO crds source here: the vm CRDs ride the PLATFORM
-        # appset on spokes (CRDs-before-CRs WITHIN one app: the relay's
-        # VMAgent CRs carry their CRDs with them). The HUB's
-        # vmoperator app (hub/apps/platform.yaml) keeps its own crds
-        # source — the hub has no platform app.
+        # THE VM CRDs RIDE HERE (with the operator chart in ONE app —
+        # the hub's exact shape, live-proven both on the hub and at
+        # the k8x0s onboarding): the operator chart EMBEDS its own —
+        # newer — CRDs, so a SECOND writer anywhere else drifts
+        # permanently against them. One app owns the vm CRDs.
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main
           ref: values
+        - repoURL: https://victoriametrics.github.io/helm-charts
+          chart: victoria-metrics-operator-crds
+          targetRevision: "0.15.2"
         - repoURL: https://victoriametrics.github.io/helm-charts
           chart: victoria-metrics-operator
           targetRevision: '{{ get . "vmOperatorVersion" | default "0.68.x" }}'

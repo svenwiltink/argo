@@ -44,21 +44,22 @@ spec:
     spec:
       project: fleet
       sources:
-        # THE VM CRDs (cold-boot order, live-proven at the k8x0s
-        # onboarding 12-02): the relay's VMAgent/VMPodScrape CRs ride
-        # THIS app, so their CRDs must ride WITH them — ArgoCD orders
-        # CRDs before CRs WITHIN one app. ACROSS apps NOTHING gates:
-        # the sync-wave annotations are per-appset constants (no
-        # cross-appset ordering exists — the onboarding race showed
-        # base apps installing BEFORE platform synced). The operator
-        # chart rides spokes-base-vmoperator; the HUB's vmoperator app
-        # keeps its own crds source (the hub has no platform app).
-        - repoURL: https://victoriametrics.github.io/helm-charts
-          chart: victoria-metrics-operator-crds
-          targetRevision: "0.15.2"
         # THE GATEWAY-API CRDs, DE-VENDORED (the experimental channel —
         # ListenerSets — at the pinned upstream tag, same as the hub's
         # gateway app): ArgoCD applies CRDs before CRs within one app.
+        # THE VM CRDs DO NOT RIDE HERE (live-proven at the k8x0s
+        # onboarding): the OPERATOR CHART embeds its own — newer —
+        # CRDs, and a second writer here left the platform app
+        # permanently 1500 lines OutOfSync behind the operator's
+        # schema. One writer: spokes-base-vmoperator carries the crds
+        # chart + the operator chart in ONE app (the hub's exact
+        # shape). COST: this app's VMAgent/VMPodScrape CRs fail their
+        # first sync(s) on a cold spoke until the vmoperator app's
+        # CRDs register — the app retry (15s×2 backoff, limit 10)
+        # covers the ~minutes gap. ACROSS apps NOTHING gates: the
+        # sync-wave annotations are per-appset constants (the
+        # onboarding race showed base apps installing before platform
+        # synced — the ordering is convergence, not orchestration).
         - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
           targetRevision: v1.7.0
           path: config/crd/experimental
