@@ -1,0 +1,8 @@
+# The Let's Encrypt ClusterIssuer — a cert-manager KIND object on
+# the plain level; the spoke's cert-manager CRDs arrive with the
+# base app, and any race self-heals through the app retry (the
+# fleet's cold-race law).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - issuer.yaml

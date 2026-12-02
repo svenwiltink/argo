@@ -1,0 +1,26 @@
+# ClusterIssuer letsencrypt-prod — the spoke's shared LE issuer
+# (the hub twin: hub/content/issuer; each cluster mints its OWN
+# ACME account key — the privateKeySecretRef starts empty here).
+# The solver's routes attach to the Gateway's HOSTNAME-LESS :80
+# listener — a hostname-scoped :80 placeholder would reject them
+# (host mismatch) and no challenge would ever complete.
+# parentRef = THE LIVE GATEWAY'S NAME (istio-public — the stale-name
+# class: a solver ref matching nothing is inert, not an error). No
+# acme-solver CNP on a spoke (zero NetworkPolicies to override).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    email: platform@wiltink.dev
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: istio-public
+                namespace: istio-ingress
+                kind: Gateway

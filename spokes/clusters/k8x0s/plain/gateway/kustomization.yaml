@@ -1,0 +1,11 @@
+# k8x0s's OPT-IN to the public gateway component — a thin include.
+# Spoke-local notes: NO acme-solver CNP (the hub's CNP exists for
+# hub-only generated NetworkPolicies; a spoke carries zero NPs —
+# nothing denies the solver pods). Host-specific surfaces are
+# spoke-local: the podinfo ALLOW + exposure (../podinfo/) and the
+# LE issuer (../issuer/). Replicas: the component default (2) — the
+# v3-era 5-replica override lives in git history if ever needed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../../components/gateway-public

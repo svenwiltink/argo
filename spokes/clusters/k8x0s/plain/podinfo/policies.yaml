@@ -1,0 +1,21 @@
+# The gateway is deny-by-default (the filter-loadbalancer DENY +
+# ALLOW-only hosts): admit the podinfo host (the bare host covers
+# :443 + :80's ACME challenge traffic). UNGATED — the fleet has no
+# authservice (retired to git history).
+# targetRef = THE LIVE GATEWAY'S NAME (istio-public — the stale-name
+# class: an un-bound ALLOW is no authz at all).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: podinfo-allow
+  namespace: istio-ingress
+spec:
+  targetRef:
+    kind: Gateway
+    group: gateway.networking.k8s.io
+    name: istio-public
+  action: ALLOW
+  rules:
+  - to:
+    - operation:
+        hosts: ["podinfo.k8x0s.svenwiltink.nl"]

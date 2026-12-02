@@ -1,9 +1,7 @@
 # podinfo — the spoke-only app ns. AMBIENT-ENROLLED (the fleet
 # convention): the app keeps its mesh identity + L4 telemetry legs;
-# an un-captured gateway would still reach it over the standard
-# north-south path (gateway(captured)->app(captured) is the #7937
-# break — a spoke gateway, if ever opted in, never carries the
-# ambient label).
+# the un-captured gateway reaches it over the standard north-south
+# path (gateway(captured)->app(captured) is the #7937 break).
 apiVersion: v1
 kind: Namespace
 metadata:

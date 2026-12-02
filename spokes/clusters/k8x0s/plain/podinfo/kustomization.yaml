@@ -1,0 +1,10 @@
+# podinfo — the exposure set rides the per-spoke plain build
+# (the chart itself rides the charts/ opt-in).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - listenerset.yaml
+  - certificate.yaml
+  - httproute.yaml
+  - policies.yaml

@@ -1,0 +1,29 @@
+# Podinfo's route — same-ns ListenerSet attachment + same-ns
+# backend (the chart's Service k8x0s-podinfo — helm's fullname
+# template names EVERYTHING after the release name; port 9898,
+# 9999 is grpc). The parentRef carries an EXPLICIT namespace
+# (ArgoCD's resolver does not default unknown-kind — ListenerSet —
+# parentRefs to the route's ns: it resolves against "" and the
+# sync dies 'HTTPRoute "" not found') and the route is
+# Validate=false (ArgoCD's sync validation predates the
+# ListenerSet kind) — both live-proven on the hub's argo exposure.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podinfo
+  namespace: podinfo
+  annotations:
+    argocd.argoproj.io/sync-options: Validate=false
+spec:
+  parentRefs:
+  - name: podinfo
+    namespace: podinfo
+    kind: ListenerSet
+    group: gateway.networking.k8s.io
+    sectionName: https
+  hostnames:
+  - podinfo.k8x0s.svenwiltink.nl
+  rules:
+  - backendRefs:
+    - name: k8x0s-podinfo
+      port: 9898
