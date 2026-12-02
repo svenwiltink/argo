@@ -18,3 +18,12 @@ data:
   service: |
     spec:
       externalTrafficPolicy: Local
+  # the generated Deployment, same mechanism: a strategic merge.
+  # STATIC replicas, no HPA — this cluster runs no metrics-server
+  # (an autoscaler would error-spam forever, the same reason istiod
+  # itself runs static). externalTrafficPolicy: Local means the LB
+  # health-checks only pass on nodes hosting a pod — 2 gives
+  # node-spread redundancy; 3 would be one per node.
+  deployment: |
+    spec:
+      replicas: 2
