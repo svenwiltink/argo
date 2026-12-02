@@ -1,0 +1,6 @@
+apiVersion: ksops.io/v1alpha1
+kind: ksops
+metadata:
+  name: kiali-oidc
+files:
+  - oidc-secret.enc.yaml

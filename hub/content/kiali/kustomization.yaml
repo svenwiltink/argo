@@ -22,9 +22,12 @@ kind: Kustomization
 # (installed in the repo-server, bootstrap/) decrypts at render time —
 # the same mechanism as the spoke cluster secrets.
 generators:
-  - ksops:
-      files:
-        - oidc-secret.enc.yaml
+  # THE KRM-FUNCTION FORM (kustomize 5.x + --enable-exec): the
+  # generator config is a FILE (string reference) carrying the KRM
+  # spec — the inline plugin-object form is the OLD syntax and dies
+  # "cannot unmarshal object into Kustomization.generators.0 of
+  # type string" (live-proven in the repo-server).
+  - ksops-generator.yaml
 resources:
   - cr.yaml
   - listenerset.yaml
