@@ -196,10 +196,12 @@ kubectl run -n victoriametrics --rm -i --image=curlimages/curl \
 The kiali spoke reader is LIVE: the reader rides the spoke's
 `charts/` opt-in (charts/kiali.yaml — the reader-only kiali-server
 chart) + the hub-side multi-cluster-secret (TokenRequest-minted,
-UID-bound — the ledger's rules). The gateway/issuer/exposure set
-ships in `plain/`. Verify: the kiali log `Discovered cluster ...
-Accessible=true` + `clusters=2`; kiali reads the remote istiod's
-CLUSTER_ID (the multicluster option) for the graph identity.
+UID-bound — the ledger's rules). The SHARED edge (gateway +
+issuer) ships in `plain/`; a workload's OWN exposure rides its
+app (the multi-source chart+exposure pattern — charts/podinfo/).
+Verify: the kiali log `Discovered cluster ... Accessible=true` +
+`clusters=2`; kiali reads the remote istiod's CLUSTER_ID (the
+multicluster option) for the graph identity.
 
 ## 4. The standing checks
 

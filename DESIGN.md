@@ -159,7 +159,11 @@ A spoke = a dir with FIVE files + optional dirs:
 4. `project.yaml` — the spoke's AppProject (the admission wall).
 
 `charts/` and/or `plain/` — the opt-ins; the appsets' generators
-skip absent dirs natively.
+skip absent dirs natively. A workload app may be MULTI-SOURCE:
+the chart + its OWN exposure kustomize in ONE Application
+(charts/podinfo.yaml + charts/podinfo/ — the app owns the
+workload AND its reachability; the wrapper's build lists only the
+app manifests, a content dir is never a resource there).
 
 `override-<appset>.yaml` — the OPTIONAL per-appset helm overrides
 (override-istio / -certmanager / -vmoperator): present = merged
