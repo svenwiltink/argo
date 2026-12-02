@@ -92,28 +92,124 @@ the warmup window is not a failure; wait and re-probe. A released
 VIP never comes back: every Gateway delete/recreate mints a fresh
 VIP + needs a DNS update.
 
-## 3. Add a spoke
+## 3. Add a spoke (the k8x0s record — every step live-proven 12-02)
 
-`mkdir spokes/clusters/<name>/` + the two anchors (`values.yaml` with
-`name:` + the optional version pins `istioVersion` /
-`certManagerVersion` / `vmOperatorVersion`; the sops'd
-`cluster-secret.enc.yaml`) + the optional `charts/`/`plain/` opt-ins
-→ `make check` → push. **No manual apply** — the appsets read the
-repo; the dir IS the registration.
+The registration is FOUR files in `spokes/clusters/<name>/`:
 
-**OPEN AT THE FIRST SPOKE** (deliberately unsolved while the fleet
-is hub-only — do not discover these mid-onboarding):
+```text
+values.yaml             name: <name> (+ optional pins: istioVersion /
+                        certManagerVersion / vmOperatorVersion — the
+                        v3 baseOverride door; EXACT versions only, a
+                        range never matches prereleases)
+cluster-secret.enc.yaml the ArgoCD cluster secret, sops'd
+kustomization.yaml      the identity build: generators: [ksops-generator.yaml]
+ksops-generator.yaml    the ksops KRM config (files: [cluster-secret.enc.yaml])
+```
 
-- the vmagent `cluster=<name>` stamp: v3's RS patch is gone and no
-  v4 vehicle exists yet (candidate: the platform appset's kustomize
-  patch — verify against the live ArgoCD). An unstamped spoke cannot
-  be boxed in the fleet graph.
-- `components/ztunnel-relay/vmagent.yaml` pins the HUB relay's VIP
-  in its remoteWrite URL — re-point it after any hub LB rebuild.
-- the kiali spoke reader: the spoke-side reader objects + the
-  hub-side multi-cluster-secret (TokenRequest-minted, UID-bound —
-  the ledger's rows); v3's `kiali-remote` HelmRelease has no v4
-  wrapper yet — the spoke's `charts/` opt-in is the natural shape.
+**THE CLUSTER SECRET'S config IS THE JSON REST CONFIG.** ArgoCD
+REJECTS a full-kubeconfig YAML ("failed to unmarshal cluster config:
+invalid character 'a'" — live-proven; the cb4dd78 registration was
+broken twice over: a newline-flattened kubeconfig AND the inline
+ksops form). Extract from the spoke's kubeconfig and shape:
+
+```yaml
+stringData:
+  name: <name>
+  server: <the kubeconfig's server URL>
+  config: |
+    {
+      "tlsClientConfig": {
+        "insecure": false,
+        "caData": "<certificate-authority-data>",
+        "certData": "<client-certificate-data>",
+        "keyData": "<client-key-data>"
+      }
+    }
+```
+
+In doubt, PROBE before shipping: apply a throwaway secret
+(`name: <name>-probe`, same label) → `argocd login <hub> --grpc-web`
+→ `argocd cluster list` → delete it — an unparseable config fails
+there in seconds, not mid-onboarding.
+
+Then the sops round-trip (the `.keys/` law), `make check`, commit
+the EXPLICIT paths, push. **No manual apply** — the claim held live.
+
+### The cold-start race (expected, self-healing)
+
+- The identity appset (destination: in-cluster) generates + syncs
+  immediately. The DESTINATION-targeting appsets FAIL their first
+  generation pass — "application destination spec is invalid: there
+  are no clusters with this name" — until the identity app's secret
+  is ingested; they heal on the next appset reconciliation (the
+  ~3min git poll; force it with a no-op
+  `kubectl annotate applicationset <name> x=now`). This is v3's
+  cold-start deadlock MINUS the manual apply.
+- **ACROSS APPSETS NOTHING GATES**: the sync-wave annotations are
+  per-appset constants — base apps install concurrently with (even
+  before) platform. Cold-boot correctness survives on four props:
+  `CreateNamespace=true`, DYNAMIC ambient enrollment (a namespace
+  labeled after its pods run still captures them — no restart),
+  CRDs-before-CRs WITHIN one app, and the app retry loop.
+- The platform app's relay CRs fail their first sync(s) until the
+  vmoperator app registers the vm CRDs — the app retry (15s×2,
+  limit 10) covers the minutes gap. ONE writer for the vm CRDs: the
+  vmoperator app (the operator chart EMBEDS newer CRDs — a second
+  writer elsewhere drifts ~1500 lines OutOfSync forever,
+  live-caught via `argocd app diff`).
+- **THE VERSION ALIGNMENT**: the appsets' defaults must match the
+  fleet's values files — the stale `certManagerVersion` default
+  v1.18.x CRASHED on the v1.21-shaped values file ("unknown field
+  gatewayAPI", CrashLoopBackOff). The spoke appset also needed the
+  CRD git source (the chart crds/ wall) — it now mirrors the hub
+  app exactly.
+
+### The traps this onboarding paid for (see also §4)
+
+- **THE STALE-PAYLOAD TRAP**: a crash-looping deployment keeps the
+  sync operation Running ("waiting for healthy state") replaying
+  the manifests captured when it STARTED — the fix never enters.
+  On an APPSET-OWNED app the fresh-operation recipe is one step:
+  `kubectl -n argocd delete app <name>` — the appset re-creates it
+  from the current template within seconds (strip finalizers FIRST
+  if any show; none did here).
+- **THE UPGRADE ORPHANS**: a chart upgrade across versions drops
+  objects (the v1.18 tokenrequest Role + RoleBinding under v1.21);
+  prune:false never reaps them — manual cleanup, the platform
+  wall's documented price.
+- The istio appset carries the SAME runtime-injection
+  ignoreDifferences as the hub's app (istiod's webhook caBundle /
+  rev-selector / failurePolicy) — without it the spoke app sits
+  permanently OutOfSync and selfHeal fights the injection.
+
+### The verification checklist (all live-proven)
+
+```bash
+# hub: all apps Synced/Healthy; the destination registered
+kubectl -n argocd get applications | grep <name>
+argocd cluster list            # <name> shows VERSION + Successful
+
+# spoke: platform up, ambient-enrolled, stamped, engine-free
+kubectl -n istio-system get pods
+kubectl get ns --show-labels   # ambient on cert-manager +
+                                # victoriametrics, NOT istio-system
+kubectl -n victoriametrics get vmagent ztunnel-relay \
+  -o jsonpath='{.spec.externalLabels}'   # {"cluster":"<name>"}
+kubectl get crd | grep -cE 'argoproj.io|fluxcd'   # 0 — no engine
+
+# telemetry: the spoke's series land on the hub STAMPED
+kubectl run -n victoriametrics --rm -i --image=curlimages/curl \
+  --restart=Never vms-probe -- curl -s \
+  'http://vmsingle-internalmetrics:8429/prometheus/api/v1/query?query=count(%7Bcluster%3D%22<name>%22%7D)'
+```
+
+STILL OPEN (the observability opt-in, not the registration): the
+kiali spoke reader — the spoke-side reader objects + the hub-side
+multi-cluster-secret (TokenRequest-minted, UID-bound — the ledger's
+rows); v3's `kiali-remote` HelmRelease has no v4 wrapper yet; the
+spoke's `charts/` opt-in is the natural shape. The spoke's gateway/
+issuer/exposures are the `plain/` opt-ins (the cb4dd78 k8x0s dir in
+git history carries the full v3-era set to port).
 
 ## 4. The standing checks
 
@@ -121,7 +217,7 @@ is hub-only — do not discover these mid-onboarding):
 |---|---|
 | any layering/content change | the secrets hold REAL values, never ciphertext: `kubectl -n istio-system get secret kiali-token -o jsonpath='{.data.oidc-secret}' \| base64 -d \| grep -q 'ENC\[' && echo BROKEN \|\| echo OK` |
 | any object rename | grep the OLD name: a rename sweeps EVERY reference; verify the ALLOW policies still BIND (the targetRef must match the live object — a policy matching NOTHING is NO authz at all) |
-| a stuck app ("Retrying attempt #N") | the sync replays the manifests captured when the operation STARTED — a fix pushed mid-retry never enters it. Fresh operation: strip the finalizer, delete the app, re-apply its manifest (orphans untouched; SSA re-adopts) |
+| a stuck app ("Retrying attempt #N") | the sync replays the manifests captured when the operation STARTED — a fix pushed mid-retry never enters it. Fresh operation: strip the finalizer, delete the app, re-apply its manifest (orphans untouched; SSA re-adopts). On an APPSET-OWNED app: just delete the app — the appset re-creates it from the current template (§3). A crash-looping workload keeps a sync Running forever the same way |
 | a content-only fix (the app's spec.path unchanged) | annotate `argocd.argoproj.io/refresh=hard` + give the repo-server fetch cycle (~3min) one round before re-diagnosing |
 | a diff question | `argocd app diff <app> --grpc-web` — log the CLI in against the REAL URL (the port-forward + --insecure dance fails dial EOF) |
 

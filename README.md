@@ -35,12 +35,15 @@ components/   gateway-public + ztunnel-relay (VERBATIM from v3)
 `kubectl apply -f bootstrap/root-app.yaml` — the root app applies
 `hub/` (the appsets), and the appsets take it from there.
 
-**Add a spoke**: `mkdir spokes/clusters/<name>/` + the two anchors
-(`values.yaml` with `name:`, the sops'd `cluster-secret.enc.yaml`) +
-the optional `charts/`/`plain/` dirs → `make check` → push.
+**Add a spoke**: `mkdir spokes/clusters/<name>/` + the identity
+build (`values.yaml` with `name:`, the sops'd
+`cluster-secret.enc.yaml` — the config is the JSON REST CONFIG —
+and the ksops `kustomization.yaml` + generator pair) + the optional
+`charts/`/`plain/` dirs → `make check` → push.
 **No manual apply step** — the v3 cold-start deadlock (the RSIP
 circle) is gone by construction: the ApplicationSet controller
-reads the repo, not a provider object someone must apply.
+reads the repo, not a provider object someone must apply. Expect
+the cold-start race + the traps: RUNBOOK §3 (the k8x0s record).
 
 **Decommission** = `git rm -r` the dir (the identity app dies → the
 cluster secret dies → the spoke's apps lose their destination).
