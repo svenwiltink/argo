@@ -9,3 +9,19 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../../../components/gateway-public
+patches:
+  # THE PER-SPOKE REPLICA OVERRIDE: the component's default is 2 (the
+  # deployment SMP inside public-gateway-config's data.deployment —
+  # ConfigMap data values are ATOMIC, so the override replaces the
+  # whole patch string; data.service (externalTrafficPolicy: Local)
+  # stays the component's). istiod re-renders the generated
+  # deployment from the ConfigMap it watches.
+  - target:
+      kind: ConfigMap
+      name: public-gateway-config
+    patch: |-
+      - op: replace
+        path: /data/deployment
+        value: |
+          spec:
+            replicas: 5
