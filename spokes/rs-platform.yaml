@@ -80,7 +80,14 @@ spec:
           kind: GitRepository
           name: flux-system
           namespace: flux-system
-        path: ./base
+        # THE GENERIC OVERRIDE DOOR: a spoke that declares
+        # baseOverride: true in its registration carries its own
+        # platform overlay (spokes/clusters/<name>/base — MUST include
+        # ../../../../base first, then any kustomize patches: version
+        # pins, flag overrides, extra resources); everyone else builds
+        # the fleet platform untouched. The RS never changes again for
+        # per-spoke platform variation.
+        path: << if inputs.baseOverride >>./spokes/clusters/<< inputs.name >>/base<< else >>./base<< end >>
         prune: false
         targetNamespace: << inputs.name >>
         patches:

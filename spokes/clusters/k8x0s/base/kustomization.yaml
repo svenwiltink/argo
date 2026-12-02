@@ -1,0 +1,45 @@
+# k8x0s's PLATFORM OVERRIDE — the generic per-spoke door: build ON the
+# fleet platform (the include is mandatory; the gate enforces it first
+# so a spoke can only DEVIATE, never silently replace), then whatever
+# this spoke wants. Today: the istio 1.31 canary — all four istio
+# charts move together (base CRDs first-class via dependsOn upstream,
+# same chart family), the fleet stays 1.30.x, the hub untouched.
+# Rollback = delete the patches (or revert the commit); the registration
+# keeps baseOverride: true only while an override exists at all.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../base
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: istio-base
+    patch: |-
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 1.31.x
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: istiod
+    patch: |-
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 1.31.x
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: istio-cni
+    patch: |-
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 1.31.x
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: ztunnel
+    patch: |-
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 1.31.x

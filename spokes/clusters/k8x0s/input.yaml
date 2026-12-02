@@ -15,3 +15,8 @@ spec:
   type: Static
   defaultValues:
     name: k8x0s
+    # THE PLATFORM OVERRIDE (Booleans only — the operator's Go template
+    # treats any non-empty string as true): this spoke builds its own
+    # platform overlay — see spokes/clusters/k8x0s/base/. Currently
+    # testing istio 1.31 against the fleet's 1.30.x.
+    baseOverride: true
