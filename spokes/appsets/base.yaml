@@ -86,6 +86,14 @@ spec:
           helm:
             valueFiles:
               - $values/base/istio/ztunnel.yaml
+            # ztunnel HOISTS the key out of global: .multiCluster.
+            # clusterName → the pod env ISTIO_META_CLUSTER_ID (the
+            # chart's own comment: "must be consistent with Istiod
+            # configuration") — the ambient proxy reports the
+            # cluster name the istio-native way.
+            values: |
+              multiCluster:
+                clusterName: {{ .name }}
       destination:
         name: "{{.name}}"
         namespace: istio-system
