@@ -63,7 +63,7 @@ apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
   name: echo-allow
-  namespace: banaan
+  namespace: istio-ingress
 spec:
   targetRef:
     kind: Gateway
