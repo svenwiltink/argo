@@ -1,12 +1,8 @@
-# THE HUB BUILD — the root Application's payload (the app-of-apps).
-# The WIRING lives here today (the five ApplicationSets — identity,
-# platform, base, charts, plain); at migration the hub's OWN levels
-# join (hub/crds..plain as Applications, the v3 hub content in new
-# wrappers — see DESIGN.md's migration path).
-#
-# NO hub content yet: the hub runs ArgoCD (bootstrap/) + the wiring;
-# the hub's levels (radar/kiali/the gateway/issuer on the hub) port
-# when the cutover is called. v3 stays the live fleet until then.
+# THE HUB BUILD — the root Application's payload (the app-of-apps):
+# the WIRING (the five ApplicationSets — the spoke machinery) + the
+# HUB'S OWN LEVELS (the platform apps + the content apps). The waves
+# order the hub: platform (1) → CRD-dependent (2) → gateway/issuer
+# (3) → the argo/kiali exposures (4).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -15,3 +11,5 @@ resources:
   - ../spokes/appsets/base.yaml
   - ../spokes/appsets/charts.yaml
   - ../spokes/appsets/plain.yaml
+  - apps/platform.yaml
+  - apps/content.yaml

@@ -1,0 +1,9 @@
+# The hub's public gateway — the OPT-IN component include (the same
+# shape as a spoke's): components/gateway-public carries the Gateway,
+# the provisioner ConfigMap (SMP externalTrafficPolicy Local + the
+# deployment SMP), the :80 redirect, the LB-range DENY and the
+# ambient istio-ingress ns.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../components/gateway-public

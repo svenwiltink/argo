@@ -1,0 +1,33 @@
+# The Kiali app — the per-cluster half of the kiali opt-in (the
+# operator-only HelmRelease lives in hub/charts/kiali-operator): the
+# Kiali CR (the OPT-IN that deploys the server — openid auth against
+# the keycloak realm, CONFIDENTIAL client, deployment.secret_name
+# mount), the exposure layer (ListenerSet + route + cert-manager
+# Certificate), the bare-host ALLOW, and the SOPS'd OIDC client
+# secret. Full spec, no kustomize patches on the HelmRelease.
+# NO namespace transformer: objects span istio-system (CR + cert +
+# route) and istio-ingress (the ALLOW) — every object carries its own
+# metadata.namespace. This exact file pair once broke TWICE from a
+# `namespace: istio-system` transformer line: the policy applied
+# 'not bound' and the gateway 403'd the whole host.
+#
+# The multi-cluster-secret (the spoke reader tokens) is NOT here yet:
+# no spoke exists — it lands with the first spoke's onboarding (the
+# reader mint + the UID-binding rules, DESIGN/README).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# THE SOPS DIFFERENCE (v3 → v4): flux's kustomize-controller decrypted
+# *.enc.yaml NATIVELY; ArgoCD does not — a sops'd file in `resources`
+# would apply CIPHERTEXT as the secret's value. The KSOPS generator
+# (installed in the repo-server, bootstrap/) decrypts at render time —
+# the same mechanism as the spoke cluster secrets.
+generators:
+  - ksops:
+      files:
+        - oidc-secret.enc.yaml
+resources:
+  - cr.yaml
+  - listenerset.yaml
+  - httproute.yaml
+  - certificate.yaml
+  - policies.yaml

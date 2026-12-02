@@ -1,0 +1,10 @@
+# The hub's LE issuer + the ACME-solver admission (calico CNP) —
+# ported verbatim from v3. The CNP's v3 reason (the flux-operator's
+# generated NetworkPolicies denying the solver) is gone, but the
+# Admin-tier admission stays: it is the generic guarantee that the
+# gateway→solver(:8089) hop survives ANY namespaced deny.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - issuer.yaml
+  - acme-solver-cnp.yaml

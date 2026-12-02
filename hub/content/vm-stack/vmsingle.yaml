@@ -1,0 +1,27 @@
+# Single-node VictoriaMetrics: storage + query + insert in one pod.
+# retentionPeriod is a duration (min 1d). The service is
+# vmsingle-internalmetrics; vmagent remote-writes to its
+# /api/v1/write; kiali's external_services.prometheus points at its
+# Prometheus-compatible query API.
+# transip-fast-storage is baked in (the experiment's k8x0t overlay
+# patch) — it MUST match the live object: the PVC is Bound on this
+# class and a spec change would touch storage.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: internalmetrics
+  namespace: victoriametrics
+spec:
+  retentionPeriod: "30d"
+  storage:
+    storageClassName: transip-fast-storage
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi

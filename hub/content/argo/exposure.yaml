@@ -1,0 +1,81 @@
+# The ARGOCD UI's exposure — the kiali twin: the app owns its
+# hostname/listener/cert/ALLOW, all same-ns (ns argocd, where the
+# argocd-server Service lives). The server runs --insecure
+# (bootstrap/argocd-values.yaml): the gateway terminates TLS, the
+# route goes to the server's :80.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argo-k8x0t
+  namespace: argocd
+spec:
+  secretName: argo-k8x0t-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - argo.k8x0t.svenwiltink.nl
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: argo
+  namespace: argocd
+spec:
+  parentRef:
+    name: istio-public
+    namespace: istio-ingress
+    kind: Gateway
+    group: gateway.networking.k8s.io
+  listeners:
+  - name: https
+    hostname: argo.k8x0t.svenwiltink.nl
+    port: 443
+    protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: argo-k8x0t-tls
+        group: ""
+        kind: Secret
+    allowedRoutes:
+      namespaces:
+        from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argo
+  namespace: argocd
+spec:
+  parentRefs:
+  - name: argo
+    kind: ListenerSet
+    group: gateway.networking.k8s.io
+    sectionName: https
+  hostnames:
+  - argo.k8x0t.svenwiltink.nl
+  rules:
+  - backendRefs:
+    - name: argocd-server
+      port: 80
+---
+# The gateway is deny-by-default: every exposed host = one ALLOW
+# entry (bare-host covers :443 + the :80 ACME solver routes).
+# EXPLICIT istio-ingress ns: a Gateway-targeted ALLOW binds ONLY in
+# the Gateway's namespace (the stale-name lesson, RUNBOOK §9).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argo-allow
+  namespace: istio-ingress
+spec:
+  targetRef:
+    kind: Gateway
+    group: gateway.networking.k8s.io
+    name: istio-public
+  action: ALLOW
+  rules:
+  - to:
+    - operation:
+        hosts: ["argo.k8x0t.svenwiltink.nl"]

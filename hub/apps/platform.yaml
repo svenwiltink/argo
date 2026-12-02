@@ -1,0 +1,137 @@
+# THE HUB PLATFORM APPS — the same wall as the spokes' appsets, but
+# HAND-WRITTEN (the hub is one cluster; no generator needed). One
+# caveat the appsets don't have: preserveResourcesOnDeletion is an
+# APPSET-only knob — a plain Application deleted from hub/ cascades
+# through the resources-finalizer regardless of prune:false. The
+# operational recipe before ever deleting a hub platform app:
+#   kubectl -n argocd patch app <name> --type merge \
+#     -p '{"metadata":{"finalizers":[]}}'   # orphan, then delete
+# The same $values mechanism as the base appset: the fleet's values
+# files (base/istio/*) apply to the hub too — ONE source of truth.
+#
+# The waves: platform (1) → the CRD-dependent (2) → the exposure (3-4).
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-base-istio
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: fleet
+  sources:
+    - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://istio-release.storage.googleapis.com/charts
+      chart: base
+      targetRevision: "1.30.x"
+      helm:
+        valueFiles:
+          - $values/base/istio/istio-base.yaml
+    - repoURL: https://istio-release.storage.googleapis.com/charts
+      chart: istiod
+      targetRevision: "1.30.x"
+      helm:
+        valueFiles:
+          - $values/base/istio/istiod.yaml
+    - repoURL: https://istio-release.storage.googleapis.com/charts
+      chart: cni
+      targetRevision: "1.30.x"
+      helm:
+        valueFiles:
+          - $values/base/istio/cni.yaml
+    - repoURL: https://istio-release.storage.googleapis.com/charts
+      chart: ztunnel
+      targetRevision: "1.30.x"
+      helm:
+        valueFiles:
+          - $values/base/istio/ztunnel.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: istio-system
+  syncPolicy:
+    automated:
+      # the platform wall, sync-time half (the deletion half is the
+      # finalizer-strip recipe in the header comment)
+      prune: false
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-base-certmanager
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: fleet
+  sources:
+    - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      targetRevision: "v1.18.x"
+      helm:
+        valueFiles:
+          - $values/base/cert-manager.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-base-vmoperator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: fleet
+  sources:
+    - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://victoriametrics.github.io/helm-charts
+      chart: victoria-metrics-operator-crds
+      targetRevision: "0.15.2"
+    - repoURL: https://victoriametrics.github.io/helm-charts
+      chart: victoria-metrics-operator
+      targetRevision: "0.68.x"
+      helm:
+        valueFiles:
+          - $values/base/vm-operator.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: victoriametrics
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+    syncOptions:
+      - CreateNamespace=true
