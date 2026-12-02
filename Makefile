@@ -23,7 +23,7 @@ build:
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone components/gateway-public > /dev/null
 	@for d in hub/content/*/; do \
 	  [ -f "$$d/kustomization.yaml" ] || continue; \
-	  grep -q 'ksops:' "$$d/kustomization.yaml" && continue; \
+	  grep -q 'ksops' "$$d/kustomization.yaml" && continue; \
 	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
 	    || { echo "build: FAIL $$d" >&2; exit 1; }; \
 	done
