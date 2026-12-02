@@ -74,7 +74,14 @@ configs:
     # refuses to run exec plugins without these flags (the ksops
     # README requirement; without it the ksops generators fail with
     # "plugin is not allowed to be executed").
-    kustomize.buildOptions: --enable-alpha-plugins --enable-exec
+    # THE LOAD RESTRICTOR OFF — the repo's SHAPE is cross-dir includes
+    # (the components/ + base/ pattern: hub -> ../spokes/appsets,
+    # spokes/platform -> ../../base, ../../components): kustomize's
+    # root-only restrictor forbids every one of them (live-proven:
+    # "file is not in or below the cached source"). The gate's own
+    # builds run LoadRestrictionsNone for the same reason — the repo
+    # trusts itself.
+    kustomize.buildOptions: --enable-alpha-plugins --enable-exec --load-restrictor LoadRestrictionsNone
   params:
     server.insecure: true
 applicationSet:
