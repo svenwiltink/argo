@@ -1,0 +1,35 @@
+# THE FLEET PROJECT — the AppProject guardrails (a NEW wall the
+# twist brings; v3 had no equivalent — the classes + kubeConfig
+# injection were the guardrails there).
+#
+# Skeletal on purpose: this fleet trusts its own repo. The walls
+# that matter NOW:
+#   * sourceRepos — ONLY this repo may generate fleet apps (a rogue
+#     Application pointed elsewhere cannot be born inside the
+#     project).
+#   * destinations — the hub (in-cluster) + any REGISTERED cluster
+#     (the cluster secrets ARE the registration; an unregistered
+#     cluster cannot be targeted — the credential doesn't exist).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: fleet
+  namespace: argocd
+spec:
+  description: the hub-spoke fleet (v4, argocd-based)
+  sourceRepos:
+    - ssh://git@github.com/svenwiltink/flux2.git
+    - https://istio-release.storage.googleapis.com/charts
+    - https://charts.jetstack.io
+    - https://victoriametrics.github.io/helm-charts
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+    - name: "*"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

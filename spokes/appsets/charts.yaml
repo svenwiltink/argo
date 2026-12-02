@@ -1,0 +1,46 @@
+# THE CHARTS APPSET — the v3 rs-addons' charts KS, argo-native.
+#
+# v3's charts/ dir held HelmRelease OBJECTS; v4's holds Application
+# objects (helm sources, destination: the spoke) — the same shape of
+# "the spoke's opt-in helm, hand-written in the spoke's dir", only
+# the OBJECT KIND changed. This appset is only the WRAPPER: it
+# applies the spoke's charts/ dir to the HUB (Applications live on
+# the hub), and those Applications do the helm→spoke work.
+#
+# The DIRECTORY generator skips absent dirs NATIVELY — the opt-in
+# is the dir's existence, no conditional path door, no flag.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: spokes-charts
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        revision: main
+        directories:
+          - path: "spokes/clusters/*/charts"
+  template:
+    metadata:
+      name: "{{index .path.segments 2}}-charts"
+      annotations:
+        argocd.argoproj.io/sync-wave: "3"
+    spec:
+      project: fleet
+      source:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        targetRevision: main
+        path: "spokes/clusters/{{index .path.segments 2}}/charts"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: argocd
+      syncPolicy:
+        automated:
+          # git is the truth for opt-ins: prune + selfHeal both on
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=false

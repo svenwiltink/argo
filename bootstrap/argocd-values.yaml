@@ -1,0 +1,80 @@
+# THE ENGINE INSTALL — argo-cd helm chart values (the v4 analog of
+# v3's FluxInstance; like the FI, ArgoCD installs OUTSIDE git — it
+# cannot manage its own first bootstrap).
+#
+# Chart: argo/argo-cd (pin the version at install time — 3.5.x line).
+# The load-bearing bits:
+#   * THE SOPS KEY MOUNT — the repo-server needs .keys/flux.agekey
+#     (the fleet key) to decrypt the *.enc.yaml at render time.
+#     The secret `sops-age` (ns argocd) carries it; created by the
+#     installer: kubectl -n argocd create secret generic sops-age
+#       --from-file=../.keys/flux.agekey   (NEVER in git)
+#   * KSOPS — the kustomize plugin that renders the sops'd cluster
+#     secret (the spoke's identity kustomization references the
+#     .enc.yaml through it). THE COST of the twist: flux decrypted
+#     natively; here the plugin is a moving part (DESIGN.md).
+#   * The repo connection: the same SSH deploykey as v3, registered
+#     as the known_hosts + repo credential (the v1 deploykey leak
+#     lesson: the key NEVER enters this repo).
+#
+# Install (the hub):
+#   helm repo add argo https://argoproj.github.io/argo-helm
+#   kubectl create namespace argocd
+#   kubectl -n argocd create secret generic sops-age \
+#     --from-file=.keys/flux.agekey     # run from the repo root
+#   helm install argocd argo/argo-cd -n argocd -f bootstrap/argocd-values.yaml --wait
+#   kubectl apply -f bootstrap/root-app.yaml     # the app-of-apps
+server:
+  # the UI (the win the twist buys: diff/history/resource tree);
+  # the fleet's own TLS/ingress lands with the hub's levels later.
+  extraArgs:
+    - --insecure
+repoServer:
+  env:
+    - name: SOPS_AGE_KEY_FILE
+      value: /etc/sops-age/flux.agekey
+  volumeMounts:
+    - name: sops-age
+      mountPath: /etc/sops-age
+      readOnly: true
+    - name: custom-tools
+      mountPath: /usr/local/bin/ksops
+      subPath: ksops
+  volumes:
+    - name: sops-age
+      secret:
+        secretName: sops-age
+    - name: custom-tools
+      emptyDir: {}
+  # KSOPS: downloaded at repo-server init, registered as a kustomize
+  # plugin. ArgoCD 3.x exec-plugin model: the init container installs
+  # the binary; the build options carry the plugin path.
+  initContainers:
+    - name: install-ksops
+      image: alpine:3.20
+      command: ["/bin/sh", "-c"]
+      args:
+        - >
+          wget -qO /custom-tools/ksops
+            https://github.com/viaduct-ai/kustomize-ksops/releases/latest/download/ksops_latest_$(uname -s)_$(uname -m)
+          && chmod +x /custom-tools/ksops
+      volumeMounts:
+        - name: custom-tools
+          mountPath: /custom-tools
+configs:
+  # the git repo credential: ArgoCD auto-discovers repo secrets —
+  # the installer creates it (never in git):
+  #   kubectl -n argocd create secret generic argocd-repo-creds-fleet \
+  #     --from-file=sshPrivateKey=deploykey.flux2 \
+  #     --from-literal=url=ssh://git@github.com/svenwiltink/flux2.git \
+  #     --from-literal=type=git \
+  #     --from-file=sshKnownHosts=known_hosts  # ssh-keyscan github.com
+  # (the v1 deploykey-leak lesson: the key NEVER enters this repo)
+  cm:
+    timeout.reconciliation: 180s
+  params:
+    server.insecure: true
+applicationSet:
+  # the ApplicationSet controller IS the v3 ResourceSet engine's
+  # successor — the git generator reads the repo directly.
+  enabled: true

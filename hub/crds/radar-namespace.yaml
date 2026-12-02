@@ -1,8 +1,0 @@
-# The radar namespace — hub-only test app, ambient-enrolled (the
-# fleet convention: the app pods join the mesh).
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: radar
-  labels:
-    istio.io/dataplane-mode: ambient

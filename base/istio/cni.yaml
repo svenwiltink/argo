@@ -1,0 +1,11 @@
+# cni — the fleet's chart values (extracted VERBATIM from the v3
+# HelmRelease spec.values). profile: ambient is what enrolls pods
+# into the ambient mesh (with PILOT_ENABLE_AMBIENT on istiod).
+profile: ambient
+resources:
+  requests:
+    cpu: 100m
+    memory: 100Mi
+  limits:
+    cpu: 500m
+    memory: 200Mi

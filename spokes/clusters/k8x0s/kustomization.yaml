@@ -1,9 +1,13 @@
-# k8x0s's identity build — just the credential (the hub Namespace is
-# rendered by the ResourceSet itself; the identity KS decrypts this
-# secret into it). The two opt-in builds (charts/ + plain/) are
-# referenced by the RS-rendered KSs by path, not included here.
+# k8x0s's identity build — the CREDENTIAL as ArgoCD's cluster
+# secret. KSOPS (installed in the repo-server, bootstrap/) decrypts
+# cluster-secret.enc.yaml at render time; the identity app applies it
+# to the HUB and ArgoCD knows the destination (v3's kubeConfig'd KSs
+# are GONE — the cluster secret replaces the whole injection layer).
+# The two opt-in dirs (charts/ + plain/) are separate apps from the
+# addons appsets; they are NOT included here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - kubeconfig.enc.yaml
-  - input.yaml
+generators:
+  - ksops:
+      files:
+        - cluster-secret.enc.yaml

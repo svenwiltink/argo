@@ -1,0 +1,25 @@
+# THE ROOT APPLICATION — the v4 analog of v3's root Kustomization.
+# ONE app: its payload is hub/ (the app-of-apps: the wiring
+# ApplicationSets +, at migration, the hub's own levels). The spoke
+# wiring flows from here: root → hub/ → the appsets → per-spoke
+# apps.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: fleet
+  source:
+    repoURL: ssh://git@github.com/svenwiltink/flux2.git
+    targetRevision: main
+    path: hub
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # the wiring is git-truth: prune on (an appset removed from
+      # hub/ dies on the hub), selfHeal on
+      prune: true
+      selfHeal: true

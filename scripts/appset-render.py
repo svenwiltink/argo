@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""appset-render — the rs-render analog: assert the ApplicationSets
+would generate what the tree promises, WITHOUT a live argocd.
+
+The drift wall, both ways:
+  * every spokes/clusters/<name>/ dir carries BOTH registration
+    anchors (values.yaml + cluster-secret.enc.yaml) and the values'
+    `name` == the dir name (the appsets' destination)
+  * the appsets agree on repoURL + the generators' path patterns
+  * an optional dir, when present, carries content (charts/ >= 1
+    yaml; plain/ has a kustomization)
+  * the values.yaml keys the appsets default (istioVersion,
+    certManagerVersion, vmOperatorVersion) may be absent but, when
+    present, must be a string pin
+"""
+import re, sys, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FAIL = []
+
+def fail(msg):
+    FAIL.append(msg)
+
+def main():
+    appsets = ROOT / "spokes" / "appsets"
+    clusters = ROOT / "spokes" / "clusters"
+
+    # 1. the appsets' repoURL agreement (one fleet, one repo)
+    urls = set()
+    for f in appsets.glob("*.yaml"):
+        t = f.read_text()
+        for m in re.finditer(r"repoURL: (\S+)", t):
+            if "github.com" in m.group(1):
+                urls.add(m.group(1))
+    if len(urls) != 1:
+        fail(f"the appsets disagree on repoURL: {sorted(urls)}")
+
+    # 2. the generators' anchors vs the tree
+    for d in sorted(clusters.iterdir()):
+        if not d.is_dir():
+            continue
+        name = d.name
+        vals = d / "values.yaml"
+        sec = d / "cluster-secret.enc.yaml"
+        if not vals.exists():
+            fail(f"{name}: missing values.yaml (the appsets' anchor)")
+        if not sec.exists():
+            fail(f"{name}: missing cluster-secret.enc.yaml (the registration)")
+        if vals.exists():
+            t = vals.read_text()
+            m = re.search(r"^name:\s*(\S+)", t, re.M)
+            if not m:
+                fail(f"{name}: values.yaml carries no `name`")
+            elif m.group(1) != name:
+                fail(f"{name}: values.yaml name={m.group(1)} != the dir name")
+            for key in ("istioVersion", "certManagerVersion", "vmOperatorVersion"):
+                km = re.search(rf"^#\s*{key}:\s*(\S+)|^{key}:\s*(\S+)", t, re.M)
+                if km and km.group(2) and not re.match(r"^[\d.vxA-Z-]+$", km.group(2)):
+                    fail(f"{name}: {key} must be a version pin, got {km.group(2)}")
+        charts = d / "charts"
+        if charts.exists() and not list(charts.glob("*.yaml")):
+            fail(f"{name}: charts/ exists but carries no yaml")
+        plain = d / "plain"
+        if plain.exists() and not (plain / "kustomization.yaml").exists():
+            fail(f"{name}: plain/ exists but has no kustomization")
+
+    # 3. no registration without its dir (the generators only see dirs)
+    for stray in clusters.glob("*"):
+        if stray.is_file():
+            fail(f"stray file in spokes/clusters/: {stray} (dirs are spokes)")
+
+    if FAIL:
+        for f in FAIL:
+            print(f"appset-render: FAIL {f}", file=sys.stderr)
+        sys.exit(1)
+    print("appset-render: the appsets and the tree agree")
+
+if __name__ == "__main__":
+    main()

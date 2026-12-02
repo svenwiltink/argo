@@ -1,0 +1,49 @@
+# THE IDENTITY APPSET — the v3 rs-identity, argo-native.
+#
+# The FILES generator over the spoke's CLUSTER SECRET file: the
+# file's PRESENCE is the registration (v3 needed the RSIP provider
+# object + the one-manual-apply cold-start break; here the
+# ApplicationSet controller reads the REPO — the dir IS the
+# registration, no provider object exists, no bootstrap circle).
+#
+# The rendered app applies the spoke's dir to the HUB: the
+# kustomization there (ksops) renders the sops'd cluster secret —
+# ArgoCD then KNOWS the destination, and every other appset can
+# target {{index .path.segments 2}}.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: spokes-identity
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        revision: main
+        files:
+          # the registration anchor — REQUIRED per spoke
+          - path: "spokes/clusters/*/cluster-secret.enc.yaml"
+  template:
+    metadata:
+      name: "{{index .path.segments 2}}-identity"
+      annotations:
+        argocd.argoproj.io/sync-wave: "0"
+    spec:
+      project: fleet
+      source:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        targetRevision: main
+        path: "spokes/clusters/{{index .path.segments 2}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: argocd
+      syncPolicy:
+        automated:
+          # git is the truth for credentials: prune + selfHeal BOTH on
+          # (decommission = rm the dir = the cluster secret dies)
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=false

@@ -1,0 +1,38 @@
+# istiod — the fleet's chart values (extracted VERBATIM from the v3
+# HelmRelease spec.values). Prutser lessons baked in (unchanged):
+#   * PILOT_ENABLE_AMBIENT + profile=ambient on the CNI are what
+#     enroll pods; namespaces opt in with the ambient ns label
+#   * no metrics-server in these clusters → autoscale off (an HPA
+#     would error-spam the controller-manager forever)
+#   * when a login gate (ext_authz) is onboarded later, its
+#     extensionProvider goes here; if a second CUSTOM provider ever
+#     lands on the same workload,
+#     PILOT_ENABLE_MULTIPLE_CUSTOM_AUTHZ_PROVIDERS: "true" is
+#     MANDATORY — istio otherwise fail-safes to deny-all for it.
+autoscaleEnabled: false
+meshConfig:
+  # ext_authz provider: istio-ecosystem/authservice (gRPC) — the OIDC
+  # login gate for applications exposed through the public gateway.
+  # Inert until an AuthorizationPolicy with action: CUSTOM references
+  # it (a cluster that never opts into authservice just carries the
+  # unused provider).
+  extensionProviders:
+  - name: authservice-grpc
+    envoyExtAuthzGrpc:
+      service: authservice.authservice.svc.cluster.local
+      port: "10003"
+  defaultConfig:
+    proxyMetadata:
+      # Sidecar/gateway proxies speak HBONE to ambient workloads.
+      ISTIO_META_ENABLE_HBONE: "true"
+pilot:
+  env:
+    ENABLE_NATIVE_SIDECARS: "true"
+    PILOT_ENABLE_AMBIENT: "true"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1024Mi

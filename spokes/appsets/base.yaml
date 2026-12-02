@@ -1,0 +1,183 @@
+# THE BASE APPSETS — the v3 rs-platform's base KS, argo-native.
+#
+# THE PLOT-TWIST PAYOFF: v3's base level was HelmRelease OBJECTS on
+# the hub (helm-controller + spec.kubeConfig injection + the whole
+# "helm never rides a spoke-targeted build" dry-run wall). ArgoCD
+# renders the charts HERE and applies the manifests to the
+# DESTINATION — no HelmRelease objects exist anywhere, no injection,
+# and the wall is gone by construction (the spoke's own API
+# validates the manifests).
+#
+# The $values ref (source[0]) pulls the fleet's VALUES FILES from
+# THIS repo; each helm source carries its chart + version + the
+# valueFiles. ONE app per concern (the ns-split: an app has ONE
+# destination.namespace — the v3 HelmReleases carried their own).
+#
+# THE baseOverride DOOR: v3's kustomize-patches-on-HelmReleases
+# (the istio 1.31 test) is now a VALUE — the spoke's values.yaml
+# pins the chart version; no overlay dir, no patch, no conditional
+# path in any template.
+#
+# Prune: FALSE (platform law) but selfHeal TRUE for base — the
+# rendered helm manifests are fully git-truth (v3's helm-controller
+# equivalence: helm values drift gets corrected; platform
+# STRUCTURE stays unpruned).
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: spokes-base-istio
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        revision: main
+        files:
+          - path: "spokes/clusters/*/values.yaml"
+  template:
+    metadata:
+      name: "{{.values.name}}-base-istio"
+      annotations:
+        argocd.argoproj.io/sync-wave: "2"
+    spec:
+      project: fleet
+      sources:
+        - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+          targetRevision: main
+          ref: values
+        - repoURL: https://istio-release.storage.googleapis.com/charts
+          chart: base
+          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          helm:
+            valueFiles:
+              - $values/base/istio/istio-base.yaml
+        - repoURL: https://istio-release.storage.googleapis.com/charts
+          chart: istiod
+          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          helm:
+            valueFiles:
+              - $values/base/istio/istiod.yaml
+        - repoURL: https://istio-release.storage.googleapis.com/charts
+          chart: cni
+          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          helm:
+            valueFiles:
+              - $values/base/istio/cni.yaml
+        - repoURL: https://istio-release.storage.googleapis.com/charts
+          chart: ztunnel
+          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          helm:
+            valueFiles:
+              - $values/base/istio/ztunnel.yaml
+      destination:
+        name: "{{.values.name}}"
+        namespace: istio-system
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+        syncOptions:
+          - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: spokes-base-certmanager
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        revision: main
+        files:
+          - path: "spokes/clusters/*/values.yaml"
+  template:
+    metadata:
+      name: "{{.values.name}}-base-certmanager"
+      annotations:
+        argocd.argoproj.io/sync-wave: "2"
+    spec:
+      project: fleet
+      sources:
+        - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+          targetRevision: main
+          ref: values
+        - repoURL: https://charts.jetstack.io
+          chart: cert-manager
+          targetRevision: "{{ default \"v1.18.x\" .values.certManagerVersion }}"
+          helm:
+            valueFiles:
+              - $values/base/cert-manager.yaml
+      destination:
+        name: "{{.values.name}}"
+        namespace: cert-manager
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+        syncOptions:
+          - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: spokes-base-vmoperator
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        revision: main
+        files:
+          - path: "spokes/clusters/*/values.yaml"
+  template:
+    metadata:
+      name: "{{.values.name}}-base-vmoperator"
+      annotations:
+        argocd.argoproj.io/sync-wave: "2"
+    spec:
+      project: fleet
+      sources:
+        - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+          targetRevision: main
+          ref: values
+        - repoURL: https://victoriametrics.github.io/helm-charts
+          chart: victoria-metrics-operator-crds
+          targetRevision: "0.15.2"
+        - repoURL: https://victoriametrics.github.io/helm-charts
+          chart: victoria-metrics-operator
+          targetRevision: "{{ default \"0.68.x\" .values.vmOperatorVersion }}"
+          helm:
+            valueFiles:
+              - $values/base/vm-operator.yaml
+      destination:
+        name: "{{.values.name}}"
+        namespace: victoriametrics
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2
+        syncOptions:
+          - CreateNamespace=true

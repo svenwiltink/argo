@@ -1,0 +1,51 @@
+# THE PLATFORM APPSET — the v3 rs-platform's platform KS, argo-native.
+#
+# One app per REGISTERED spoke (the values.yaml anchor = mandatory
+# registration file): the shared spoke-side platform build — the
+# namespaces, the vendored gateway-api CRDs, the ztunnel relay, the
+# kiali/radar reader RBAC. Kustomize content, VERBATIM from v3
+# (engine-agnostic).
+#
+# THE PRUNE WALL (v3 law, kept): platform prune:false + selfHeal:false
+# — a hub-side event (an appset mistake, a botched render) must never
+# cascade into a spoke's platform, and drift stays VISIBLE instead of
+# being silently auto-reverted.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: spokes-platform
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        revision: main
+        files:
+          # the values anchor — REQUIRED per spoke (name + the pins)
+          - path: "spokes/clusters/*/values.yaml"
+  template:
+    metadata:
+      name: "{{.values.name}}-platform"
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    spec:
+      project: fleet
+      source:
+        repoURL: ssh://git@github.com/svenwiltink/flux2.git
+        targetRevision: main
+        path: spokes/platform
+      destination:
+        # the CLUSTER SECRET registered by the identity appset
+        name: "{{.values.name}}"
+        namespace: istio-system
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: false
+        retry:
+          limit: 10
+          backoff:
+            duration: 15s
+            factor: 2

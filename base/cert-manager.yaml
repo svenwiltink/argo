@@ -1,0 +1,5 @@
+# cert-manager — the fleet's chart values (from the v3 HelmRelease:
+# the chart carried no values beyond placement; the app's
+# destination.namespace provides it).
+# installCRDs: the chart's crds.enabled default installs them.
+# (This file intentionally carries no values.)

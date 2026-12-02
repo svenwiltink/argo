@@ -1,0 +1,11 @@
+# k8x0s's REGISTRATION VALUES — the appsets' files-generator anchor.
+# `name` is REQUIRED (the appsets' destination + app names). The
+# optional pins are v3's baseOverride WITHOUT the overlay: a version
+# pin is now a value (the istio-1.31 test would be
+# `istioVersion: 1.31.0-rc.0` — one line, no kustomize patch on an
+# object that no longer exists).
+name: k8x0s
+# NOTE: the cluster secret beside this file carries the PRE-NUKE
+# k8x0s credential — the WORKING SHAPE, kept as the example; re-mint
+# it for the new spoke (the new cluster's kubeconfig, sops'd).
+# istioVersion: 1.31.x   # the baseOverride door, commented: fleet default

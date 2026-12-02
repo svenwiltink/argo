@@ -1,0 +1,6 @@
+# istio-base — the fleet's chart values (extracted VERBATIM from the
+# v3 HelmRelease: the chart carried no values beyond placement, which
+# the app's destination.namespace now provides). The four istio
+# charts must stay in lockstep — the version pin lives in the SPOKE's
+# values.yaml (the baseOverride door), not here.
+# (This file intentionally carries no values.)

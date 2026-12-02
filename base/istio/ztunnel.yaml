@@ -1,0 +1,11 @@
+# ztunnel — the fleet's chart values (extracted VERBATIM from the
+# v3 HelmRelease spec.values). The spoke's telemetry is the ztunnel
+# RELAY (components/ztunnel-relay): L4 only, remote-written to the
+# hub — no local store on any spoke.
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

@@ -1,26 +1,17 @@
-# THE CLUSTER BUILD for k8x0t — applied by the operator-generated
-# root Kustomization (the FluxInstance spec.sync pair). It carries
-# ONLY the layer CRs — a pure router, no objects of its own, no
-# level's path contains its own CR. The four levels mirror the
-# spoke profile's (crds / base / charts / plain — the platform
-# pair prune-protected, the add-on pair pruned), plus the hub-spoke
-# wiring layer. No dependency chain: CRD-before-CR ordering
-# converges via flux's unknown-kind retries; HelmRelease ordering
-# lives inside helm-controller.
+# THE HUB BUILD — the root Application's payload (the app-of-apps).
+# The WIRING lives here today (the five ApplicationSets — identity,
+# platform, base, charts, plain); at migration the hub's OWN levels
+# join (hub/crds..plain as Applications, the v3 hub content in new
+# wrappers — see DESIGN.md's migration path).
 #
-# k8x0t's kiali + flux-web authenticate against the EXISTING
-# keycloak at keycloak.banaan.svenwiltink.nl (realm k8xq5) — an
-# external IdP; this repo ships no keycloak of its own. The
-# authservice gate is RETIRED to git history (nothing gated ever
-# landed); the recipe survives in RUNBOOK §7.
+# NO hub content yet: the hub runs ArgoCD (bootstrap/) + the wiring;
+# the hub's levels (radar/kiali/the gateway/issuer on the hub) port
+# when the cutover is called. v3 stays the live fleet until then.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # --- the platform pair (prune: false) ---
-  - crds.yaml
-  - base.yaml
-  # --- the add-on pair (prune: true) ---
-  - charts.yaml
-  - plain.yaml
-  # --- the hub-spoke wiring layer (prune: false) ---
-  - spokes.yaml
+  - ../spokes/appsets/identity.yaml
+  - ../spokes/appsets/platform.yaml
+  - ../spokes/appsets/base.yaml
+  - ../spokes/appsets/charts.yaml
+  - ../spokes/appsets/plain.yaml
