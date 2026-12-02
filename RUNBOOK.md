@@ -54,6 +54,16 @@ kubectl -n argocd create secret generic argocd-repo-flux2 \
 kubectl -n argocd label secret argocd-repo-flux2 \
   argocd.argoproj.io/secret-type=repository
 
+# 2b. the HELM repos — REGISTER them (type helm) or the UI's
+#     revision-metadata lookups treat them as GIT repos and die
+#     "error acquiring repo lock: ... repository not found"
+#     (live-proven 12-02: chart RENDERING works unregistered —
+#     the breakage is only in the metadata path, on app pages)
+argocd repo add https://istio-release.storage.googleapis.com/charts --type helm --name istio
+argocd repo add https://charts.jetstack.io --type helm --name jetstack
+argocd repo add https://victoriametrics.github.io/helm-charts --type helm --name victoria-metrics
+argocd repo add https://kiali.org/helm-charts --type helm --name kiali
+
 # 3. the engine + the root app
 helm install argocd argo/argo-cd -n argocd \
   -f bootstrap/argocd-values.yaml --wait

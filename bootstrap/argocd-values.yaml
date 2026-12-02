@@ -74,6 +74,13 @@ configs:
   #     --from-literal=type=git \
   #     --from-file=sshKnownHosts=known_hosts  # ssh-keyscan github.com
   # (the v1 deploykey-leak lesson: the key NEVER enters this repo)
+  # THE HELM REPOS must be REGISTERED (type helm) — chart RENDERING
+  # works unregistered, but the UI's revision-metadata lookups then
+  # treat the URL as a GIT repo and die "error acquiring repo lock:
+  # ... repository not found" against github-pages URLs
+  # (live-proven 12-02): `argocd repo add <url> --type helm
+  # --name <n>` for istio / jetstack / victoria-metrics / kiali
+  # (RUNBOOK §1 step 2b).
   cm:
     timeout.reconciliation: 180s
     # THE EXEC-PLUGIN GATE: ksops is a KRM EXEC plugin — kustomize
