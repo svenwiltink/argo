@@ -37,8 +37,14 @@ repoServer:
     - name: sops-age
       mountPath: /etc/sops-age
       readOnly: true
+    # THE KUSTOMIZE EXEC-PLUGIN DISCOVERY LAYOUT (live-proven): with
+    # --enable-exec, kustomize resolves the KRM function by the
+    # plugin-home structure <group>/<version>/<Kind>/<Kind> — NOT the
+    # PATH. Mounted at /usr/local/bin the render dies "unable to find
+    # plugin root"; the binary must sit at
+    # ~/.config/kustomize/plugin/ksops.io/v1alpha1/ksops/ksops.
     - name: custom-tools
-      mountPath: /usr/local/bin/ksops
+      mountPath: /home/argocd/.config/kustomize/plugin/ksops.io/v1alpha1/ksops/ksops
       subPath: ksops
   volumes:
     - name: sops-age
