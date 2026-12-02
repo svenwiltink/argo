@@ -8,9 +8,8 @@ The drift wall, both ways:
     AppProject (project.yaml, name == the dir), the values'
     `name` == the dir name (the appsets' destination)
   * the appsets agree on repoURL + the generators' path patterns
-  * an optional apps/ dir, when present, is a sound build: its
-    kustomization lists >= 1 existing app file, at least one an
-    Application manifest (a content dir is never a resource there)
+  * an optional dir, when present, carries content (charts/ >= 1
+    yaml; plain/ has a kustomization)
   * the values.yaml keys the appsets default (istioVersion,
     certManagerVersion, vmOperatorVersion) may be absent but, when
     present, must be a string pin
@@ -77,23 +76,12 @@ def main():
                 km = re.search(rf"^#\s*{key}:\s*(\S+)|^{key}:\s*(\S+)", t, re.M)
                 if km and km.group(2) and not re.match(r"^[\d.vxA-Z-]+$", km.group(2)):
                     fail(f"{name}: {key} must be a version pin, got {km.group(2)}")
-        apps = d / "apps"
-        if apps.exists():
-            kust = apps / "kustomization.yaml"
-            if not kust.exists():
-                fail(f"{name}: apps/ exists but has no kustomization")
-            else:
-                listed = re.findall(r"^\s+-\s+(\S+\.ya?ml)\s*$", kust.read_text(), re.M)
-                if not listed:
-                    fail(f"{name}: apps/kustomization.yaml lists no app files")
-                for r in listed:
-                    if not (apps / r).exists():
-                        fail(f"{name}: apps/kustomization.yaml lists missing {r}")
-                if not any(
-                    re.search(r"^kind: Application$", (apps / r).read_text(), re.M)
-                    for r in listed
-                ):
-                    fail(f"{name}: apps/ carries no Application manifests")
+        charts = d / "charts"
+        if charts.exists() and not list(charts.glob("*.yaml")):
+            fail(f"{name}: charts/ exists but carries no yaml")
+        plain = d / "plain"
+        if plain.exists() and not (plain / "kustomization.yaml").exists():
+            fail(f"{name}: plain/ exists but has no kustomization")
 
     # 3. no registration without its dir (the generators only see dirs)
     for stray in clusters.glob("*"):

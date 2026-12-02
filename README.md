@@ -17,12 +17,12 @@ bootstrap/    the engine install (argocd-values + the root app) —
               OUTSIDE git, like v3's FluxInstance
 hub/          the root Application's payload (the app-of-apps)
 spokes/appsets/   THE WIRING: identity / platform / base (×3) /
-              apps — git generators over spokes/clusters/*
+              charts / plain — git generators over spokes/clusters/*
 spokes/platform/  the shared spoke-side platform
 spokes/clusters/<name>/  a spoke: values.yaml +
               cluster-secret.enc.yaml + kustomization.yaml +
-              ksops-generator.yaml + project.yaml + apps/
-              (the one opt-in)
+              ksops-generator.yaml + project.yaml + charts/ +
+              plain/ (the opt-ins)
 base/         the platform's helm values
 components/   gateway-public + ztunnel-relay
 ```
@@ -36,9 +36,9 @@ verified end-to-end on the 12-02 clean reset).
 (`values.yaml` with `name:`, the sops'd `cluster-secret.enc.yaml`
 (config = the JSON REST CONFIG), the ksops `kustomization.yaml` +
 generator pair, the AppProject `project.yaml` — the per-spoke
-admission wall) + the optional `apps/` dir → `make check` → push.
-**No manual apply** — the ApplicationSet controller reads the repo.
-Expect the cold-start races: RUNBOOK §3.
+admission wall) + the optional `charts/`/`plain/` dirs →
+`make check` → push. **No manual apply** — the ApplicationSet
+controller reads the repo. Expect the cold-start races: RUNBOOK §3.
 
 **Decommission** = `git rm -r` the dir (the identity app dies → the
 cluster secret dies → the spoke's apps lose their destination).

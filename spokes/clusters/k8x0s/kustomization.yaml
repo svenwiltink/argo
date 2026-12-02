@@ -4,8 +4,8 @@
 # admission wall). The identity app is the registrar: it stays in
 # the `fleet` project (a project cannot bootstrap itself), and its
 # payload is the ONLY thing from the spoke dir that lands on the
-# hub. The opt-in dir (apps/), when it exists, is a separate app
-# via its own appset — it is NOT included here.
+# hub. The opt-in dirs (charts/ + plain/), when they exist, are
+# separate apps via their own appsets — they are NOT included here.
 # THE GENERATOR IS A FILE REFERENCE (the KRM form): the INLINE
 # plugin-object form (`- ksops: {files: ...}`) dies in the repo-server
 # "cannot unmarshal object into Kustomization.generators.0 of type

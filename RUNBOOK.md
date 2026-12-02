@@ -185,11 +185,11 @@ kubectl run -n victoriametrics --rm -i --image=curlimages/curl \
   'http://vmsingle-internalmetrics:8429/prometheus/api/v1/query?query=count(%7Bcluster%3D%22<name>%22%7D)'
 ```
 
-The kiali spoke reader is LIVE: the reader rides the spoke's
-`apps/` opt-in (apps/kiali.yaml — the reader-only kiali-server
-chart) + the hub-side multi-cluster-secret (TokenRequest-minted,
-UID-bound — the ledger's rules). The gateway/issuer/exposure set
-ships in `apps/edge/` (the k8x0s-edge carrier).
+STILL OPEN (observability, not registration): the kiali spoke
+reader — the spoke-side reader objects + the hub-side
+multi-cluster-secret (TokenRequest-minted, UID-bound); the spoke's
+`charts/` opt-in is the natural shape. The gateway/issuer/exposure
+set ships in `plain/` (live since the AppProjects run).
 
 ## 4. The standing checks
 

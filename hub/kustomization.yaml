@@ -1,5 +1,5 @@
 # THE HUB BUILD — the root Application's payload (the app-of-apps):
-# the WIRING (the four ApplicationSets — the spoke machinery) + the
+# the WIRING (the five ApplicationSets — the spoke machinery) + the
 # HUB'S OWN LEVELS (the platform apps + the content apps). The waves
 # order the hub: platform (1) → CRD-dependent (2) → gateway/issuer
 # (3) → the argo/kiali exposures (4).
@@ -9,6 +9,7 @@ resources:
   - ../spokes/appsets/identity.yaml
   - ../spokes/appsets/platform.yaml
   - ../spokes/appsets/base.yaml
-  - ../spokes/appsets/apps.yaml
+  - ../spokes/appsets/charts.yaml
+  - ../spokes/appsets/plain.yaml
   - apps/platform.yaml
   - apps/content.yaml

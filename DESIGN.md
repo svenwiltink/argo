@@ -34,12 +34,10 @@ not the Kustomization — is the failure domain:
   KNOBS. They stay separate apps deliberately: a bad istio chart
   render must not desync the CRD/RBAC app, and a version bump and
   an RBAC change must not share one sync history.
-- **apps** (prune:true + cascade deliberate): ONE opt-in dir. The
-  wrapper applies its Application manifests to the hub; each App
-  carries its own destination — a workload (helm → the spoke) or
-  a content-dir carrier (apps/edge → the spoke). The v3-era
-  charts/plain split (two destinations → two dirs → two appsets)
-  died with the carrier pattern.
+- **charts/plain** (prune:true + cascade deliberate): different
+  DESTINATIONS — the charts WRAPPER targets the hub (Applications
+  live there; the inner apps do the helm→spoke work), plain
+  targets the spoke; they cannot merge.
 
 Died with the twist: the kubeConfig injection ordering, the hub ns
 per spoke, the input-identity churn (the generators key on the
@@ -55,7 +53,7 @@ health-gates CRD establishment between waves).
 | root Kustomization → ./hub | the ROOT APPLICATION (app-of-apps: the hub apps + the wiring ApplicationSets) |
 | GitRepository + deploykey | ArgoCD's repo connection (the same SSH deploykey) |
 | the RSIP registration + the ONE manual apply | GONE: the git-directory ApplicationSet generator scans the repo — the dir IS the registration |
-| three ResourceSets (identity/platform/addons) | six ApplicationSets (identity / platform / base ×3 / apps) over `spokes/clusters/*`, go-templated per level |
+| three ResourceSets (identity/platform/addons) | seven ApplicationSets (identity / platform / base ×3 / charts / plain) over `spokes/clusters/*`, go-templated per level |
 | the spoke's kubeconfig → kubeConfig'd KSs | the kubeconfig → the CLUSTER SECRET (the destination); apps target `{{.path.basename}}` |
 | hub-side HelmReleases + spec.kubeConfig | GONE: ArgoCD renders helm → manifests → applies; no HelmRelease objects exist |
 | `<< if inputs.baseOverride >>` | the spoke's `values.yaml` + go-template conditionals in the appset |
@@ -119,7 +117,8 @@ health-gates CRD establishment between waves).
 | identity (appset) | the spoke dir: the sops'd cluster secret + project.yaml | true | hub |
 | platform (appset) | kustomize: spokes/platform | false | the spoke |
 | base (appsets ×3) | helm: istio / cert-manager / vm-operator (base/ values) | false | the spoke |
-| apps (appset) | the WRAPPER applies the spoke's Application manifests to the hub; each inner App targets the spoke (a workload or a content carrier) | true | hub → spoke |
+| charts (appset) | the WRAPPER applies the spoke's charts/ dir to the hub; the inner Applications target the spoke | true | hub → spoke |
+| plain (appset) | the spoke's opt-in kustomize | true | the spoke |
 | the hub's own apps | hand-written Applications (hub/apps) + payloads (hub/content) | mixed | the hub |
 
 ## The tree
@@ -134,25 +133,20 @@ flux2 (v4)
 ├── hub/                     the hub's apps (hub/apps) + payloads (hub/content)
 └── spokes/
     ├── appsets/             ★ THE WIRING: identity / platform / base (×3) /
-    │                        apps — git generators over
+    │                        charts / plain — git generators over
     │                        spokes/clusters/*
     └── clusters/<name>/     ★ A SPOKE:
         ├── values.yaml             name + optional version pins
         ├── cluster-secret.enc.yaml the sops'd cluster secret (JSON rest config)
         ├── kustomization.yaml + ksops-generator.yaml    the identity build
         ├── project.yaml            the spoke's AppProject
-        └── apps/                   ★ THE opt-in: Application manifests
-            ├── kustomization.yaml  (lists the App files ONLY — a content
-            │                        dir is never a resource here)
-            ├── <workload>.yaml     an App: helm or path → the spoke
-            ├── edge.yaml          the carrier App → apps/edge/
-            └── edge/              the content dir (gateway, issuer, routes)
-                                   — reachable ONLY via the carrier's source
+        ├── charts/                 opt-in helm (applied to the hub)
+        └── plain/                  opt-in kustomize (applied to the spoke)
 ```
 
 ## The registration
 
-A spoke = a dir with FIVE files + one optional dir:
+A spoke = a dir with FIVE files + optional dirs:
 
 1. `cluster-secret.enc.yaml` — the kubeconfig, sops'd, shaped as
    the ArgoCD cluster secret (`argocd.argoproj.io/secret-type:
@@ -163,10 +157,9 @@ A spoke = a dir with FIVE files + one optional dir:
 3. `kustomization.yaml` + `ksops-generator.yaml` — the identity
    build (KRM-file ksops; the inline form dies in the repo-server).
 4. `project.yaml` — the spoke's AppProject (the admission wall).
-5. `apps/` — the opt-in: Application manifests (workloads +
-   content carriers) + content dirs, each reachable only via its
-   carrier App. The appset's generator skips an absent dir
-   natively.
+
+`charts/` and/or `plain/` — the opt-ins; the appsets' generators
+skip absent dirs natively.
 
 Onboarding = the five files + `make check` + push. NO manual apply.
 The step-by-step: setup.md; the races to expect: RUNBOOK §3.
