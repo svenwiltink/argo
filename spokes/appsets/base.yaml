@@ -68,7 +68,7 @@ spec:
               - $values/base/istio/istio-base.yaml
               # the spoke's OPTIONAL override (present = merged on top)
               - $values/spokes/clusters/{{ .name }}/override-istio.yaml
-            ignoreMissingValueFile: true
+            ignoreMissingValueFiles: true
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: istiod
           targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
@@ -76,7 +76,7 @@ spec:
             valueFiles:
               - $values/base/istio/istiod.yaml
               - $values/spokes/clusters/{{ .name }}/override-istio.yaml
-            ignoreMissingValueFile: true
+            ignoreMissingValueFiles: true
             # THE MULTICLUSTER OPTION: istiod's CLUSTER_ID (chart:
             # deployment.yaml env CLUSTER_ID = global.multiCluster.
             # clusterName, default "Kubernetes") — the chart's own
@@ -94,7 +94,7 @@ spec:
             valueFiles:
               - $values/base/istio/cni.yaml
               - $values/spokes/clusters/{{ .name }}/override-istio.yaml
-            ignoreMissingValueFile: true
+            ignoreMissingValueFiles: true
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: ztunnel
           targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
@@ -102,7 +102,7 @@ spec:
             valueFiles:
               - $values/base/istio/ztunnel.yaml
               - $values/spokes/clusters/{{ .name }}/override-istio.yaml
-            ignoreMissingValueFile: true
+            ignoreMissingValueFiles: true
             # ztunnel HOISTS the key out of global: .multiCluster.
             # clusterName → the pod env ISTIO_META_CLUSTER_ID (the
             # chart's own comment: "must be consistent with Istiod
@@ -202,7 +202,7 @@ spec:
               - $values/base/cert-manager.yaml
               # the spoke's OPTIONAL override (present = merged on top)
               - $values/spokes/clusters/{{ .name }}/override-certmanager.yaml
-            ignoreMissingValueFile: true
+            ignoreMissingValueFiles: true
       destination:
         name: "{{.name}}"
         namespace: cert-manager
@@ -263,7 +263,7 @@ spec:
               - $values/base/vm-operator.yaml
               # the spoke's OPTIONAL override (present = merged on top)
               - $values/spokes/clusters/{{ .name }}/override-vmoperator.yaml
-            ignoreMissingValueFile: true
+            ignoreMissingValueFiles: true
       destination:
         name: "{{.name}}"
         namespace: victoriametrics
