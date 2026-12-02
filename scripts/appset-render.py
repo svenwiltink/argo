@@ -35,7 +35,11 @@ def main():
     if len(urls) != 1:
         fail(f"the appsets disagree on repoURL: {sorted(urls)}")
 
-    # 2. the generators' anchors vs the tree
+    # 2. the generators' anchors vs the tree (a hub-only fleet has
+    # no spoke dirs — an absent/empty clusters dir is legal)
+    if not clusters.exists():
+        print("appset-render: hub-only fleet (no spoke dirs)")
+        return
     for d in sorted(clusters.iterdir()):
         if not d.is_dir():
             continue
@@ -66,7 +70,9 @@ def main():
 
     # 3. no registration without its dir (the generators only see dirs)
     for stray in clusters.glob("*"):
-        if stray.is_file():
+        # README.md is the dir's own doc; anything else file-shaped
+        # in the registration root is a stray
+        if stray.is_file() and stray.name != "README.md":
             fail(f"stray file in spokes/clusters/: {stray} (dirs are spokes)")
 
     if FAIL:
