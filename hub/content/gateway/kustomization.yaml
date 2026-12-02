@@ -5,5 +5,7 @@
 # ambient istio-ingress ns.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+# THREE ups (gateway -> content -> hub -> the repo root): two left it
+# inside hub/ and the build died 'no such directory' (live-proven).
 resources:
-  - ../../components/gateway-public
+  - ../../../components/gateway-public

@@ -51,6 +51,14 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: istio-system
+  # istiod INJECTS the CA bundle into its validator webhooks at
+  # runtime; the chart renders them bare — a permanent OutOfSync
+  # (and a selfHeal fight) without this ignore (live-proven).
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[].clientConfig.caBundle
   syncPolicy:
     automated:
       # the platform wall, sync-time half (the deletion half is the
@@ -80,10 +88,23 @@ spec:
       ref: values
     - repoURL: https://charts.jetstack.io
       chart: cert-manager
-      targetRevision: "v1.18.x"
+      targetRevision: "v1.21.x"
       helm:
         valueFiles:
           - $values/base/cert-manager.yaml
+    # THE ARGOCD-CRD WALL (live-proven): ArgoCD renders helm
+    # TEMPLATES only — a chart's crds/ directory never lands (helm's
+    # CRD-first install is a helm-client feature). cert-manager ships
+    # its CRDs in crds/, so the controller waited forever ("the
+    # cert-manager CRDs are not yet installed"). The CRDs ride as a
+    # SECOND SOURCE: the cert-manager git tree at the same pinned
+    # tag, plain-directory include; ArgoCD applies CRDs before CRs
+    # within one app and waits for establishment.
+    - repoURL: https://github.com/cert-manager/cert-manager.git
+      targetRevision: v1.21.3
+      path: deploy/crds
+      directory:
+        include: '*.yaml'
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager

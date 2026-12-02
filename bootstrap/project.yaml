@@ -22,6 +22,8 @@ spec:
     - https://istio-release.storage.googleapis.com/charts
     - https://charts.jetstack.io
     - https://victoriametrics.github.io/helm-charts
+    - https://kiali.org/helm-charts
+    - ghcr.io
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"
