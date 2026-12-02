@@ -71,6 +71,10 @@ spec:
         - .webhooks[].clientConfig.caBundle
         - .webhooks[].objectSelector
         - .webhooks[].namespaceSelector
+        # failurePolicy: the chart renders Ignore; istiod flips its
+        # own validator to Fail (fail-closed) at runtime (the real
+        # diff behind the wall, CLI-proven) — ignored per user call.
+        - .webhooks[].failurePolicy
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
       name: istiod-default-validator
@@ -78,6 +82,7 @@ spec:
         - .webhooks[].clientConfig.caBundle
         - .webhooks[].objectSelector
         - .webhooks[].namespaceSelector
+        - .webhooks[].failurePolicy
   syncPolicy:
     automated:
       # the platform wall, sync-time half (the deletion half is the
