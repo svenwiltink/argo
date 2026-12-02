@@ -18,6 +18,14 @@
 # pins the chart version; no overlay dir, no patch, no conditional
 # path in any template.
 #
+# THE OVERRIDE DOOR: each spoke may carry override-<appset>.yaml in
+# its dir (override-istio.yaml / -certmanager.yaml /
+# -vmoperator.yaml) — the BASE values live in the root (base/*),
+# the spoke's file merges ON TOP (helm merges valueFiles in order,
+# later wins per-key). ignoreMissingValueFile makes the file's
+# PRESENCE the override — absent = silently skipped, no template
+# conditional (the dir-tree law: the file IS the flag).
+#
 # Prune: FALSE (platform law) but selfHeal TRUE for base — the
 # rendered helm manifests are fully git-truth (v3's helm-controller
 # equivalence: helm values drift gets corrected; platform
@@ -58,12 +66,17 @@ spec:
           helm:
             valueFiles:
               - $values/base/istio/istio-base.yaml
+              # the spoke's OPTIONAL override (present = merged on top)
+              - $values/spokes/clusters/{{ .name }}/override-istio.yaml
+            ignoreMissingValueFile: true
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: istiod
           targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
           helm:
             valueFiles:
               - $values/base/istio/istiod.yaml
+              - $values/spokes/clusters/{{ .name }}/override-istio.yaml
+            ignoreMissingValueFile: true
             # THE MULTICLUSTER OPTION: istiod's CLUSTER_ID (chart:
             # deployment.yaml env CLUSTER_ID = global.multiCluster.
             # clusterName, default "Kubernetes") — the chart's own
@@ -80,12 +93,16 @@ spec:
           helm:
             valueFiles:
               - $values/base/istio/cni.yaml
+              - $values/spokes/clusters/{{ .name }}/override-istio.yaml
+            ignoreMissingValueFile: true
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: ztunnel
           targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
           helm:
             valueFiles:
               - $values/base/istio/ztunnel.yaml
+              - $values/spokes/clusters/{{ .name }}/override-istio.yaml
+            ignoreMissingValueFile: true
             # ztunnel HOISTS the key out of global: .multiCluster.
             # clusterName → the pod env ISTIO_META_CLUSTER_ID (the
             # chart's own comment: "must be consistent with Istiod
@@ -183,6 +200,9 @@ spec:
           helm:
             valueFiles:
               - $values/base/cert-manager.yaml
+              # the spoke's OPTIONAL override (present = merged on top)
+              - $values/spokes/clusters/{{ .name }}/override-certmanager.yaml
+            ignoreMissingValueFile: true
       destination:
         name: "{{.name}}"
         namespace: cert-manager
@@ -241,6 +261,9 @@ spec:
           helm:
             valueFiles:
               - $values/base/vm-operator.yaml
+              # the spoke's OPTIONAL override (present = merged on top)
+              - $values/spokes/clusters/{{ .name }}/override-vmoperator.yaml
+            ignoreMissingValueFile: true
       destination:
         name: "{{.name}}"
         namespace: victoriametrics
