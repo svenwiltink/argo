@@ -10,6 +10,9 @@
 # kustomization there (ksops) renders the sops'd cluster secret —
 # ArgoCD then KNOWS the destination, and every other appset can
 # target {{index .path.segments 2}}.
+# The cascade here is DELIBERATE: on decommission the cluster
+# secret must die with the spoke (prune:true + the finalizer's
+# cascade). The platform's preserve knob is the opposite wall.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

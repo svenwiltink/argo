@@ -20,6 +20,42 @@ the destination directly. Git is the only truth; registration is
 the DIRECTORY TREE: **a spoke exists iff `spokes/clusters/<name>/`
 does.**
 
+## Why the layers SURVIVE the twist (investigated live against the
+ArgoCD deletion docs)
+
+The v3 layers were FLUX PLUMBING: the identity KS fed the
+kubeConfig injection, the base KS carried the hub-side HelmReleases,
+the prune:false wall existed because the input-identity churn GC'd
+prune:true inventories. In v4 none of that plumbing exists — but
+the layers stay, as POLICY BOUNDARIES. Each layer is one
+(prune, preserveResourcesOnDeletion, destination) triple, and the
+Application — not the Kustomization — is the failure domain:
+
+- **identity** (cluster secret; prune:true + cascade DELIBERATE):
+  the destination gate; it must die with the spoke. Its v3
+  freight (the hub ns, the RSIP bootstrap) is gone.
+- **platform + base** (prune:false + preserveResourcesOnDeletion:
+  true + selfHeal:false): the docs are explicit that
+  automated.prune:false protects ONLY sync-time removal — the
+  app-deletion path (appset template change, generator change,
+  spoke rename) cascades through the resources-finalizer unless
+  the APPSET sets preserveResourcesOnDeletion:true. THE WALL IS
+  TWO KNOBS. They stay separate apps deliberately: one app =
+  one failure domain — a bad istio chart render must not desync
+  the CRD/RBAC app, and a version bump and an RBAC change must
+  not share one sync history.
+- **charts/plain** (prune:true + cascade deliberate): different
+  DESTINATIONS (the charts wrapper targets the hub, plain targets
+  the spoke) — they cannot merge even if we wanted to; the churn
+  on an appset accident is the accepted one-cycle v3 law.
+
+What died with the twist: the kubeConfig injection ordering, the
+hub ns per spoke, the input-identity churn (v4's generators key on
+the dir, not a provider UID), the cold-start apply, and the
+CRD-before-CR dry-run wall (ArgoCD validates against the
+DESTINATION's API and health-gates CRD establishment between
+waves).
+
 ## The translation table (v3 → v4)
 
 | v3 (flux-operator) | v4 (argocd 3.5) |
@@ -60,8 +96,11 @@ hub's API — ArgoCD validates against the DESTINATION's API)
   never `sops -e > target` (truncation); never hand-edit `.enc.yaml`.
 - **NEVER `git add -A`** — stage EXPLICIT paths (the v1 deploykey
   leak; .gitignore carries the discipline from birth in this repo).
-- **The prune asymmetry** — platform levels prune:false (a hub-side
-  event can never cascade into the platform); add-ons prune:true.
+- **The prune asymmetry, TWO KNOBS** — platform: prune:false (the
+  sync-time wall) + the APPSET's preserveResourcesOnDeletion:true
+  (the deletion-time wall — prune:false does NOT stop the
+  app-deletion cascade); add-ons: prune:true with the cascade
+  deliberate.
 - **The components/base split** + per-FILE routing for plain content.
 - **The registration = the dir** + the decommission = `rm -rf`.
 
@@ -101,9 +140,9 @@ hub's API — ArgoCD validates against the DESTINATION's API)
 
 | level | app source | prune | destination |
 |---|---|---|---|
-| identity (spokes, appset) | the spoke's cluster secret (sops'd → decrypted at render) | **true** | hub |
-| platform (spokes) | kustomize: spokes/platform | **false** | the spoke |
-| base (spokes) | helm: the istio/cert-manager/vm-operator charts (base/ values files) | **false** | the spoke |
+| identity (spokes, appset) | the spoke's cluster secret (sops'd → decrypted at render); cascade DELIBERATE | **true** | hub |
+| platform (spokes) | kustomize: spokes/platform; **prune:false + preserve:true** | **false** | the spoke |
+| base (spokes) | helm: the istio/cert-manager/vm-operator charts (base/ values files); **prune:false + preserve:true** | **false** | the spoke |
 | charts (spokes) | the spoke's opt-in helm | **true** | the spoke |
 | plain (spokes) | the spoke's opt-in kustomize (incl. components/gateway-public) | **true** | the spoke |
 | the hub's levels | hub/crds..plain (same content as v3) | as v3 | the hub (in-cluster) |

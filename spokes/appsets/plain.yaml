@@ -8,6 +8,9 @@
 # The DIRECTORY generator skips absent dirs NATIVELY (the opt-in is
 # the dir); the destination is the spoke by NAME — the cluster
 # secret the identity appset registered.
+# The cascade here is DELIBERATE (the v3 add-on law): an opt-in
+# removed from git dies; an appset accident churns the opt-ins
+# once and git re-renders them — the accepted one churn cycle.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

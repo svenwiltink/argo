@@ -6,10 +6,18 @@
 # kiali/radar reader RBAC. Kustomize content, VERBATIM from v3
 # (engine-agnostic).
 #
-# THE PRUNE WALL (v3 law, kept): platform prune:false + selfHeal:false
-# — a hub-side event (an appset mistake, a botched render) must never
-# cascade into a spoke's platform, and drift stays VISIBLE instead of
-# being silently auto-reverted.
+# THE PRUNE WALL — TWO KNOBS now (v3's one knob was flux-shaped):
+#   * template syncPolicy.automated.prune:false — SYNC-time: an
+#     object vanishing from the render does not die (a broken values
+#     file shrinking the build stays a warning, not an outage)
+#   * APPSET-LEVEL spec.syncPolicy.preserveResourcesOnDeletion:true
+#     — DELETION-time: an appset accident (a template change
+#     renaming apps, a generator change, a spoke rename) deletes the
+#     app; without this knob the resources-finalizer CASCADES the
+#     spoke's platform regardless of prune:false (the docs are
+#     explicit: prune:false does not touch the deletion path).
+# v3's churn driver (the input-identity GC) is gone in v4 — what
+# survives is the policy pair + drift visibility (selfHeal:false).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,6 +26,9 @@ metadata:
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
+  # the deletion-side of the platform wall (see the header comment)
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   generators:
     - git:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git

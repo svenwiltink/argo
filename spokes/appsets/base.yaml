@@ -31,6 +31,10 @@ metadata:
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
+  # the deletion-side of the platform wall (see platform.yaml's
+  # header: prune:false does not protect the app-deletion cascade)
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   generators:
     - git:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git
@@ -95,6 +99,10 @@ metadata:
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
+  # the deletion-side of the platform wall (see platform.yaml's
+  # header: prune:false does not protect the app-deletion cascade)
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   generators:
     - git:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git
@@ -141,6 +149,10 @@ metadata:
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
+  # the deletion-side of the platform wall (see platform.yaml's
+  # header: prune:false does not protect the app-deletion cascade)
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   generators:
     - git:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git
