@@ -15,3 +15,11 @@ data:
   service: |
     spec:
       externalTrafficPolicy: Local
+  # the generated Deployment, same mechanism: a strategic merge.
+  # STATIC replicas, no HPA — the spoke runs no metrics-server either
+  # (the hub's reasoning verbatim). externalTrafficPolicy: Local means
+  # the LB health-checks only pass on nodes hosting a pod — 2 gives
+  # node-spread redundancy across the spoke's 3 nodes.
+  deployment: |
+    spec:
+      replicas: 2
