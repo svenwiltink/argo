@@ -26,10 +26,14 @@ spec:
     - ghcr.io/stefanprodan/charts  # OCI sourceRepos match registry/repository — a BARE registry entry does NOT cover subpaths (live-proven: 'not permitted in project fleet' with bare ghcr.io)
     - https://github.com/cert-manager/cert-manager.git
     - https://github.com/kubernetes-sigs/gateway-api.git
+  # TIGHTENED with the per-spoke AppProjects: `fleet` is the HUB's
+  # project (the identity registrars + the hub apps + the root) —
+  # the spokes' apps live in their own projects
+  # (spokes/clusters/<name>/project.yaml, applied hub-side by the
+  # identity app), and a fleet-project app can no longer target any
+  # registered spoke.
   destinations:
     - server: https://kubernetes.default.svc
-      namespace: "*"
-    - name: "*"
       namespace: "*"
   clusterResourceWhitelist:
     - group: "*"
