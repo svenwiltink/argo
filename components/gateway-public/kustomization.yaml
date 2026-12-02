@@ -1,0 +1,26 @@
+# THE PUBLIC GATEWAY — an OPT-IN component: the TransIP entry point
+# (the Gateway, istiod's parametersRef ConfigMap, the :80 redirect,
+# the LB-range DENY, and the istio-ingress Namespace it all lives in).
+# A cluster opts in by INCLUDING this component in its own level:
+#   * the hub:        hub/plain/gateway/public
+#   * a spoke:        spokes/clusters/<name>/plain/gateway
+# Every object is fleet-uniform (live-proven identical hub/spoke since
+# v3); what stays CLUSTER-LOCAL is everything host-specific — the app
+# ALLOW policies live with their apps, the per-app ListenerSets/certs
+# live with their apps, the issuers live per cluster.
+#
+# NO namespace transformer: every object carries an explicit
+# metadata.namespace (istio-ingress). The ConfigMap is listed before
+# the Gateway that references it. The LB-range DENY ships the pool as
+# the DEFAULT notIpBlocks (an INFRA property every TransIP cluster
+# presents — even KIND rides it at the accepted cost); a rebuilt LB
+# presenting outside the pool means EVERYTHING 403s — the per-cluster
+# RUNBOOK probe at bootstrap, BEFORE the first cert.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - gateway-config.yaml
+  - gateway.yaml
+  - policies.yaml
+  - redirect.yaml

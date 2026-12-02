@@ -1,22 +1,11 @@
-# The spoke's public gateway profile — the k8x0s port of the hub
-# twin (hub/plain/gateway/public, the live-proven shape). SPOKE-LOCAL
-# by the per-spoke locality rule: the shared spokes/platform build is
-# all-or-nothing, so per-spoke content rides the spoke's own plain
-# build. NO namespace transformer: every object carries an explicit
-# metadata.namespace (istio-ingress).
-#
-# NO acme-solver ClusterNetworkPolicy here, unlike the hub: the CNP's
-# WHY is the flux-operator's generated NetworkPolicies (hub-only — a
-# spoke runs no flux controllers), and k8x0s carries ZERO
-# NetworkPolicies (verified live) — nothing denies the solver pods.
-# The istio-ingress Namespace rides WITH the gateway (namespace.yaml):
-# flux's applier orders Namespaces before namespaced objects, and
-# this Kustomization applies both in one pass.
+# k8x0s's OPT-IN to the public gateway component — a thin include.
+# The spoke's own notes: NO acme-solver ClusterNetworkPolicy, unlike
+# the hub — the CNP's WHY is the flux-operator's generated
+# NetworkPolicies (hub-only; a spoke runs no flux controllers) and
+# k8x0s carries ZERO NetworkPolicies (verified live): nothing denies
+# the solver pods. Host-specific surfaces are spoke-local: the
+# podinfo ALLOW + exposure (../podinfo/) and the LE issuer (../issuer/).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespace.yaml
-  - gateway-config.yaml
-  - gateway.yaml
-  - policies.yaml
-  - redirect.yaml
+  - ../../../../../components/gateway-public

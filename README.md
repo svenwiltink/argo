@@ -118,11 +118,13 @@ cert-manager (the platform helm rides the hub's `base` and every
 spoke's RS-rendered `base` KS); the vendored gateway-api CRDs ride
 the spoke `platform` build.
 
-**Opt-in**: hub-only content ships IN `hub/` (the gateway profiles
-under `hub/plain/gateway/` — `public` wired, `private` revived but
-unwired — plus vm-stack, kiali-operator's helm, flux-web folded
-into its app dir, acme-solver, the LE issuer, radar — the gitops
-dashboard, read-only, in the mesh). `components/` keeps
+**Opt-in**: hub-only content ships IN `hub/` (vm-stack,
+kiali-operator's helm, flux-web folded into its app dir, acme-solver,
+the LE issuer, radar — the gitops dashboard, read-only, in the mesh).
+THE PUBLIC GATEWAY is components/gateway-public — an opt-in component
+included by the hub (hub/plain/gateway/public) and by any spoke with
+an ingress (spokes/clusters/<name>/plain/gateway); host-specific ALLOWs
+and exposures stay with their apps. `components/` keeps
 only ztunnel-relay (the spoke telemetry). The kiali reader ships as
 THE UPSTREAM CHART (an RS-rendered HelmRelease per spoke pulls
 kiali-server from kiali's own helm repo — no vendored RBAC). Podinfo

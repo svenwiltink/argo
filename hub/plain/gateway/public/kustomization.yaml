@@ -1,17 +1,11 @@
-# The public gateway profile — the TransIP entry point, on EVERY
-# cluster (base/). NO namespace transformer: every object carries an
-# explicit metadata.namespace (istio-ingress). The istio-ingress
-# Namespace itself ships in base/mesh/istio/namespace.yaml — flux's
-# applier orders Namespaces before namespaced objects, and the single
-# Kustomization applies both components in one pass.
-#
-# The LB-range DENY (policies.yaml) carries the experiment's pool as
-# the DEFAULT notIpBlocks — every cluster overrides it with its
-# verified range via clusters/<name>/lb-range.yaml.
+# The hub's OPT-IN to the public gateway component — a thin include:
+# the shared entry point (the Gateway, the provisioner ConfigMap, the
+# redirect, the LB DENY, the istio-ingress ns) is fleet-uniform and
+# lives in components/gateway-public. Host-specific surfaces stay
+# hub-local: the app ALLOW policies (hub/plain/<app>/policies.yaml,
+# targetRef the istio-public Gateway) and each app's exposure
+# (ListenerSet/route/cert in the app's own dir).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - gateway.yaml
-  - gateway-config.yaml
-  - policies.yaml
-  - redirect.yaml
+  - ../../../../components/gateway-public

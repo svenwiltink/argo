@@ -10,7 +10,6 @@ resources:
   # hub pick: the gateway dataplane ns (k8x0s — the one spoke with
   # an ingress — carries its own spoke-local copy in its plain build;
   # the shared builds stay spoke-agnostic)
-  - ../../base/mesh/istio/namespace-ingress.yaml
   - ../../base/cert-manager/namespace.yaml
   - ../../base/vm-operator/namespace.yaml
   - ../../base/gateway-api-crds
