@@ -1,10 +1,8 @@
 # The mesh namespace, explicit, transformer-free:
 #   istio-system  — istiod, ztunnel, CNI, and the per-cluster kiali
-#                   server + its ListenerSet/cert (see
-#                   clusters/<name>/plain/kiali/).
-# (istio-ingress moved to namespace-ingress.yaml — a separate file so
-# hub-only clusters can pick it alone: spokes carry no ingress since
-# 2026-12-01.)
+#                   server + its ListenerSet/cert (the hub's rides
+#                   hub/content/kiali; a spoke's would ride its own
+#                   plain/). NOT ambient-labeled.
 apiVersion: v1
 kind: Namespace
 metadata:

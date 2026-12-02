@@ -79,6 +79,30 @@ spec:
       destination:
         name: "{{.name}}"
         namespace: istio-system
+      # THE SAME RUNTIME-INJECTION IGNORES as the hub's hub-base-istio
+      # app (hub/apps/platform.yaml): istiod injects the caBundle +
+      # the istio.io/rev objectSelector + failurePolicy into its
+      # validator webhooks at runtime — without the ignore the app is
+      # permanently OutOfSync and selfHeal FIGHTS the injection
+      # (live-proven at the k8x0s onboarding: the spoke app flipped
+      # OutOfSync/Healthy within minutes of the install).
+      ignoreDifferences:
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          name: istio-validator-istio-system
+          jqPathExpressions:
+            - .webhooks[].clientConfig.caBundle
+            - .webhooks[].objectSelector
+            - .webhooks[].namespaceSelector
+            - .webhooks[].failurePolicy
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          name: istiod-default-validator
+          jqPathExpressions:
+            - .webhooks[].clientConfig.caBundle
+            - .webhooks[].objectSelector
+            - .webhooks[].namespaceSelector
+            - .webhooks[].failurePolicy
       syncPolicy:
         automated:
           prune: false
@@ -120,9 +144,24 @@ spec:
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main
           ref: values
+        # TWO live-proven facts from the k8x0s onboarding (12-02):
+        #   * THE ARGOCD-CRD WALL: a chart's crds/ dir NEVER renders
+        #     (helm template skips it) — the CRDs ride the upstream
+        #     git tree at the pinned tag, same as the hub's app.
+        #   * THE VERSION ALIGNMENT: the default MUST match the
+        #     fleet's values file — v1.18.x CRASHED on
+        #     config.gatewayAPI ("unknown field", CrashLoopBackOff:
+        #     the values file is v1.21-shaped law). A spoke canary
+        #     pins BOTH together: the chart pin in values.yaml AND
+        #     this CRD tag.
+        - repoURL: https://github.com/cert-manager/cert-manager.git
+          targetRevision: v1.21.3
+          path: deploy/crds
+          directory:
+            include: '*.yaml'
         - repoURL: https://charts.jetstack.io
           chart: cert-manager
-          targetRevision: '{{ get . "certManagerVersion" | default "v1.18.x" }}'
+          targetRevision: '{{ get . "certManagerVersion" | default "v1.21.x" }}'
           helm:
             valueFiles:
               - $values/base/cert-manager.yaml
@@ -168,11 +207,10 @@ spec:
       project: fleet
       sources:
         # NOTE — NO crds source here: the vm CRDs ride the PLATFORM
-        # appset on spokes (the cold-boot order: the platform app's
-        # VMAgent CRs need their CRDs in wave 1, before this wave-2
-        # app could ever deliver them). The HUB's vmoperator app
-        # (hub/apps/platform.yaml) keeps its own crds source — the hub
-        # has no platform app.
+        # appset on spokes (CRDs-before-CRs WITHIN one app: the relay's
+        # VMAgent CRs carry their CRDs with them). The HUB's
+        # vmoperator app (hub/apps/platform.yaml) keeps its own crds
+        # source — the hub has no platform app.
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main
           ref: values

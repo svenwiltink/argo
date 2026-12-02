@@ -44,14 +44,15 @@ spec:
     spec:
       project: fleet
       sources:
-        # THE VM CRDs (the cold-boot order — designed + live-proven at
-        # the k8x0s onboarding 12-02): the relay's VMAgent/VMPodScrape
-        # CRs ride THIS app (wave 1), but their CRDs shipped with the
-        # vm-operator app (wave 2) — a fresh spoke DEADLOCKS: wave 2 is
-        # health-gated behind wave 1, and wave 1's CRs cannot apply
-        # without the CRDs. ArgoCD applies CRDs before CRs WITHIN one
-        # app — so the CRDs ride HERE and spokes-base-vmoperator ships
-        # the operator chart only.
+        # THE VM CRDs (cold-boot order, live-proven at the k8x0s
+        # onboarding 12-02): the relay's VMAgent/VMPodScrape CRs ride
+        # THIS app, so their CRDs must ride WITH them — ArgoCD orders
+        # CRDs before CRs WITHIN one app. ACROSS apps NOTHING gates:
+        # the sync-wave annotations are per-appset constants (no
+        # cross-appset ordering exists — the onboarding race showed
+        # base apps installing BEFORE platform synced). The operator
+        # chart rides spokes-base-vmoperator; the HUB's vmoperator app
+        # keeps its own crds source (the hub has no platform app).
         - repoURL: https://victoriametrics.github.io/helm-charts
           chart: victoria-metrics-operator-crds
           targetRevision: "0.15.2"
