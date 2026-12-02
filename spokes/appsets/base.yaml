@@ -54,25 +54,25 @@ spec:
           ref: values
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: base
-          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
+          targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
           helm:
             valueFiles:
               - $values/base/istio/istio-base.yaml
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: istiod
-          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
+          targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
           helm:
             valueFiles:
               - $values/base/istio/istiod.yaml
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: cni
-          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
+          targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
           helm:
             valueFiles:
               - $values/base/istio/cni.yaml
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: ztunnel
-          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
+          targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
           helm:
             valueFiles:
               - $values/base/istio/ztunnel.yaml
@@ -122,7 +122,7 @@ spec:
           ref: values
         - repoURL: https://charts.jetstack.io
           chart: cert-manager
-          targetRevision: "{{ get . "certManagerVersion" | default "v1.18.x" }}"
+          targetRevision: '{{ get . "certManagerVersion" | default "v1.18.x" }}'
           helm:
             valueFiles:
               - $values/base/cert-manager.yaml
@@ -175,7 +175,7 @@ spec:
           targetRevision: "0.15.2"
         - repoURL: https://victoriametrics.github.io/helm-charts
           chart: victoria-metrics-operator
-          targetRevision: "{{ get . "vmOperatorVersion" | default "0.68.x" }}"
+          targetRevision: '{{ get . "vmOperatorVersion" | default "0.68.x" }}'
           helm:
             valueFiles:
               - $values/base/vm-operator.yaml

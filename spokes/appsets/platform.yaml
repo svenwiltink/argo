@@ -43,10 +43,18 @@ spec:
         argocd.argoproj.io/sync-wave: "1"
     spec:
       project: fleet
-      source:
-        repoURL: ssh://git@github.com/svenwiltink/flux2.git
-        targetRevision: main
-        path: spokes/platform
+      sources:
+        # THE GATEWAY-API CRDs, DE-VENDORED (the experimental channel —
+        # ListenerSets — at the pinned upstream tag, same as the hub's
+        # gateway app): ArgoCD applies CRDs before CRs within one app.
+        - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+          targetRevision: v1.7.0
+          path: config/crd/experimental
+          directory:
+            include: '*.yaml'
+        - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+          targetRevision: main
+          path: spokes/platform
       destination:
         # the CLUSTER SECRET registered by the identity appset
         name: "{{.name}}"

@@ -8,11 +8,9 @@ kind: Kustomization
 # THREE ups (gateway -> content -> hub -> the repo root): two left it
 # inside hub/ and the build died 'no such directory' (live-proven).
 #
-# THE GATEWAY-API CRDs RIDE HERE (live-proven miss): v3's hub got them
-# from the fleet base build; v4's hub has no platform-kustomize app —
-# the Gateway/ListenerSet/HTTPRoute kinds must land BEFORE this app's
-# own Gateway. ArgoCD applies CRDs first within one app and the retry
-# converges the ordering.
+# THE GATEWAY-API CRDs DO NOT RIDE HERE (de-vendored, user call): the
+# app carries them as a PINNED UPSTREAM GIT SOURCE (the experimental
+# channel — ListenerSets — kubernetes-sigs/gateway-api @ v1.7.0, see
+# the app manifest); ArgoCD applies CRDs before CRs within one app.
 resources:
-  - ../../../spokes/platform/gateway-api-crds
   - ../../../components/gateway-public

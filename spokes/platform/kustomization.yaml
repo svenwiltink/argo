@@ -1,7 +1,6 @@
 # THE SPOKE-SIDE PLATFORM — applied to every spoke by the platform
 # KS (rendered by the ResourceSet): the namespaces (the platform
-# helm creates its releases into them), the vendored gateway-api
-# CRDs, and the ztunnel relay (the spoke's ONLY telemetry: the
+# helm creates its releases into them), the gateway-api CRDs, and the ztunnel relay (the spoke's ONLY telemetry: the
 # ambient L4 series, remote-written to the hub — RUNBOOK §12).
 # The kiali reader RBAC LEFT this build: it rides the RS-rendered
 # kiali-remote KS, sourced from the AG-composed artifact
@@ -14,6 +13,5 @@ resources:
   - ../../base/mesh/istio/namespace.yaml
   - ../../base/cert-manager/namespace.yaml
   - ../../base/vm-operator/namespace.yaml
-  - ../../base/gateway-api-crds
   - ../../components/ztunnel-relay
   - radar-reader-rbac.yaml

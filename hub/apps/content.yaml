@@ -39,10 +39,19 @@ metadata:
     argocd.argoproj.io/sync-wave: "3"
 spec:
   project: fleet
-  source:
-    repoURL: ssh://git@github.com/svenwiltink/flux2.git
-    targetRevision: main
-    path: hub/content/gateway
+  sources:
+    # THE GATEWAY-API CRDs, DE-VENDORED: the experimental channel
+    # (ListenerSets) from the upstream repo at a pinned tag — the
+    # same pattern as cert-manager's CRD source (ArgoCD never
+    # renders a chart's crds/ dir, and vendored bundles rot).
+    - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+      targetRevision: v1.7.0
+      path: config/crd/experimental
+      directory:
+        include: '*.yaml'
+    - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+      targetRevision: main
+      path: hub/content/gateway
   destination:
     server: https://kubernetes.default.svc
     namespace: istio-ingress
