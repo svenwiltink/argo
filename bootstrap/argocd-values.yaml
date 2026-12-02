@@ -46,18 +46,16 @@ repoServer:
         secretName: sops-age
     - name: custom-tools
       emptyDir: {}
-  # KSOPS: downloaded at repo-server init, registered as a kustomize
-  # plugin. ArgoCD 3.x exec-plugin model: the init container installs
-  # the binary; the build options carry the plugin path.
+  # KSOPS — the v4 way (live-fixed 2026-12-02): the old wget recipe
+  # died twice (the repo RENAMED kustomize-ksops → kustomize-sops, so
+  # the release URL 404s; and the folded-scalar trap split the
+  # command). The official image + the no-shell `install` subcommand
+  # is the documented shape — it copies the ksops binary into
+  # /custom-tools (kustomize comes with ArgoCD).
   initContainers:
     - name: install-ksops
-      image: alpine:3.20
-      command: ["/bin/sh", "-c"]
-      args:
-        - >
-          wget -qO /custom-tools/ksops
-            https://github.com/viaduct-ai/kustomize-ksops/releases/latest/download/ksops_latest_$(uname -s)_$(uname -m)
-          && chmod +x /custom-tools/ksops
+      image: viaductoss/ksops:v4.5.1
+      command: ["/usr/local/bin/ksops", "install", "/custom-tools"]
       volumeMounts:
         - name: custom-tools
           mountPath: /custom-tools
@@ -72,6 +70,11 @@ configs:
   # (the v1 deploykey-leak lesson: the key NEVER enters this repo)
   cm:
     timeout.reconciliation: 180s
+    # THE EXEC-PLUGIN GATE: ksops is a KRM EXEC plugin — kustomize
+    # refuses to run exec plugins without these flags (the ksops
+    # README requirement; without it the ksops generators fail with
+    # "plugin is not allowed to be executed").
+    kustomize.buildOptions: --enable-alpha-plugins --enable-exec
   params:
     server.insecure: true
 applicationSet:
