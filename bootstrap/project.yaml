@@ -23,7 +23,7 @@ spec:
     - https://charts.jetstack.io
     - https://victoriametrics.github.io/helm-charts
     - https://kiali.org/helm-charts
-    - ghcr.io
+    - ghcr.io/stefanprodan/charts  # OCI sourceRepos match registry/repository — a BARE registry entry does NOT cover subpaths (live-proven: 'not permitted in project fleet' with bare ghcr.io)
     - https://github.com/cert-manager/cert-manager.git
     - https://github.com/kubernetes-sigs/gateway-api.git
   destinations:
