@@ -64,6 +64,16 @@ spec:
           helm:
             valueFiles:
               - $values/base/istio/istiod.yaml
+            # THE MULTICLUSTER OPTION: istiod's CLUSTER_ID (chart:
+            # deployment.yaml env CLUSTER_ID = global.multiCluster.
+            # clusterName, default "Kubernetes") — the chart's own
+            # comment: "required for sidecar injection to properly
+            # label proxies". Rendered from the generator's .name —
+            # it cannot drift from the dir.
+            values: |
+              global:
+                multiCluster:
+                  clusterName: {{ .name }}
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: cni
           targetRevision: '{{ get . "istioVersion" | default "1.30.x" }}'
