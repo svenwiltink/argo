@@ -5,5 +5,14 @@
 # shape); that solver requires cert-manager's GatewayAPI feature
 # gate ON — without it every order fails 'the Gateway API solver
 # requires the GatewayAPI feature gate'.
-extraArgs:
-  - --feature-gates=GatewayAPI=true
+# THE MODERN SHAPE (live-proven the hard way): the old
+# --feature-gates=GatewayAPI flag no longer EXISTS in v1.21 — the
+# controller CRASHES on it ("unrecognized feature gate: GatewayAPI").
+# Since 1.15 the Gateway API solver is enabled by the FILE-BASED
+# config (the chart's `config.gatewayAPI.enabled`; the v1.21
+# restructure also offers gatewayAPI.enableListenerSet for the
+# ListenerSet controller — not needed here: the solver's :80 route
+# attaches to the GATEWAY itself, the v3 shape).
+config:
+  gatewayAPI:
+    enabled: true
