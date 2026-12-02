@@ -14,7 +14,7 @@
 #
 # The multi-cluster-secret (the spoke reader tokens) IS here: one
 # stringData key per spoke (k8x0s so far), the kubeconfig minted
-# via TokenRequest against the spoke's reader SA (charts/kiali.yaml
+# via TokenRequest against the spoke's reader SA (apps/kiali.yaml
 # — the reader-only kiali-server chart; the UID-binding rules in
 # the RUNBOOK ledger). The label rides the secret file itself
 # (the operator's AUTODETECT: kiali.io/multiCluster=true).

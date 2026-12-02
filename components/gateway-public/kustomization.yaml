@@ -3,7 +3,7 @@
 # the LB-range DENY, and the istio-ingress Namespace it all lives in).
 # A cluster opts in by INCLUDING this component in its own level:
 #   * the hub:        hub/content/gateway
-#   * a spoke:        spokes/clusters/<name>/plain/gateway
+#   * a spoke:        spokes/clusters/<name>/apps/edge/gateway
 # Every object is fleet-uniform (live-proven identical hub/spoke since
 # v3); what stays CLUSTER-LOCAL is everything host-specific — the app
 # ALLOW policies live with their apps, the per-app ListenerSets/certs

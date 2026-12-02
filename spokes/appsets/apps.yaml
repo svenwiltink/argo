@@ -1,11 +1,14 @@
-# THE CHARTS APPSET — the v3 rs-addons' charts KS, argo-native.
+# THE APPS APPSET — the spoke's ONE opt-in wrapper.
 #
-# v3's charts/ dir held HelmRelease OBJECTS; v4's holds Application
-# objects (helm sources, destination: the spoke) — the same shape of
-# "the spoke's opt-in helm, hand-written in the spoke's dir", only
-# the OBJECT KIND changed. This appset is only the WRAPPER: it
-# applies the spoke's charts/ dir to the HUB (Applications live on
-# the hub), and those Applications do the helm→spoke work.
+# The v3 inheritance dies here: `charts` (the HelmRelease-era dir,
+# applied hub-side because Applications live there) and `plain`
+# (the kustomize-era dir, applied spoke-side) were two dirs + two
+# appsets only because their DESTINATIONS differed. One `apps/`
+# dir replaces both: this WRAPPER applies the dir's Application
+# manifests to the HUB, and each Application carries its own
+# destination — a workload (helm → the spoke) or a carrier for a
+# content dir (apps/edge → the spoke). One opt-in dir, one wrapper
+# per spoke, every opt-in the same shape: an Application file.
 #
 # The DIRECTORY generator skips absent dirs NATIVELY — the opt-in
 # is the dir's existence, no conditional path door, no flag.
@@ -15,7 +18,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
-  name: spokes-charts
+  name: spokes-apps
   namespace: argocd
 spec:
   goTemplate: true
@@ -25,10 +28,10 @@ spec:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git
         revision: main
         directories:
-          - path: "spokes/clusters/*/charts"
+          - path: "spokes/clusters/*/apps"
   template:
     metadata:
-      name: "{{index .path.segments 2}}-charts"
+      name: "{{index .path.segments 2}}-apps"
       annotations:
         argocd.argoproj.io/sync-wave: "3"
     spec:
@@ -36,7 +39,7 @@ spec:
       source:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git
         targetRevision: main
-        path: "spokes/clusters/{{index .path.segments 2}}/charts"
+        path: "spokes/clusters/{{index .path.segments 2}}/apps"
       destination:
         server: https://kubernetes.default.svc
         namespace: argocd

@@ -1,4 +1,5 @@
-# k8x0s's PLAIN OPT-INS — everything applied TO the spoke: the
+# k8x0s's EDGE — the spoke's public surface, applied TO the spoke
+# by the k8x0s-edge carrier App (apps/edge.yaml): the
 # ambient-enrolled podinfo ns + its exposure (ListenerSet/route/
 # cert/ALLOW — the k8x0t TLS shape), the public gateway component
 # include, and the spoke's own LE issuer.
