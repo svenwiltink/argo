@@ -21,7 +21,7 @@ build:
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone hub > /dev/null
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone spokes/platform > /dev/null
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone components/gateway-public > /dev/null
-	@for d in hub/content/*/; do \
+	@for d in hub/content/*/ base/certs/*/; do \
 	  [ -f "$$d/kustomization.yaml" ] || continue; \
 	  grep -q 'ksops' "$$d/kustomization.yaml" && continue; \
 	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
@@ -45,7 +45,7 @@ ns-check:
 	@echo "ns-check: no transformers"
 
 sops-verify:
-	@for f in $$(find . -name '*.enc.yaml' -not -path './.git/*' -not -path './.keys/*'); do \
+	@for f in $$(find . -name '*.enc.yaml' -not -path './.git/*' -not -path './.keys/*' -not -name '.decrypted~*'); do \
 	  SOPS_AGE_KEY_FILE=$(AGE_KEY) $(SOPS) -d "$$f" > /dev/null \
 	    || { echo "sops-verify: FAIL $$f does not decrypt" >&2; exit 1; }; \
 	done

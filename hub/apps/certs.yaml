@@ -1,0 +1,39 @@
+# THE CERTS APP (the hub's own, for now) — applies k8x0t's
+# certificate set (base/certs/k8x0t: sops'd TLS pairs via ksops) to
+# the istio-ingress namespace. Git-truth: a certificate removed from
+# the dir dies (prune:true — the SECRETS are fleet content, not
+# platform; the prune:false wall protects the platform STRUCTURE,
+# not the certs).
+#
+# THE FUTURE APPSET (documented, not built): when a spoke wants
+# certs, a `certs` ApplicationSet with a git DIRECTORY generator
+# over base/certs/*/ — one app per cluster dir, destination
+# name: "{{index .path.segments 2}}", destination.namespace:
+# istio-ingress — replaces this app for every cluster INCLUDING the
+# hub (the hub then opts in like any cluster: base/certs/k8x0t/).
+# Until then: the hub's certs ride here (the user's "for now").
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-certs
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: fleet
+  source:
+    repoURL: ssh://git@github.com/svenwiltink/flux2.git
+    targetRevision: main
+    path: base/certs/k8x0t
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: istio-ingress
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2

@@ -1,0 +1,17 @@
+# k8x0t's certificate set — the SPOKE-SIDE (well: cluster-side) TLS
+# pairs that live in istio-ingress (the ingress namespace), sops'd at
+# rest and decrypted at render time by KSOPS (the repo-server plugin;
+# the v4 decrypt path — a sops'd file in `resources` would apply
+# ciphertext). One .enc.yaml per certificate; adding a cert = drop
+# the file + one line in ksops-generator.yaml.
+#
+# THE CLUSTER-OPT-IN SHAPE: the certs live in a PER-CLUSTER dir
+# (base/certs/<cluster>/) — today consumed by the hub's hub-certs
+# app; the future certs APPSET is a git DIRECTORY generator over
+# base/certs/*/, one app per cluster dir, destination = the cluster.
+# The opt-in idiom stays the fleet's own: a cluster has a cert iff
+# the file is in its dir.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generators:
+  - ksops-generator.yaml
