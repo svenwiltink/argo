@@ -1,0 +1,36 @@
+# THE HUB'S CERTS APP — the DELIBERATE half of the certs design
+# (user call: "I don't want to enroll all certs automatically" — the
+# directory-generator appset was retired; a certificate set deploys
+# ONLY because a hand-written app exists for the cluster, and within
+# the set ONLY the files listed in the ksops generator deploy. Two
+# explicit steps, zero discovery).
+#
+# The hub's own: base/certs/k8x0t → istio-ingress, the fleet project
+# (hub-only destinations ✓ the in-cluster server).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-certs
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: fleet
+  source:
+    repoURL: ssh://git@github.com/svenwiltink/flux2.git
+    targetRevision: main
+    path: base/certs/k8x0t
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: istio-ingress
+  syncPolicy:
+    automated:
+      # certs are CONTENT: git-truth (a cert removed from the dir
+      # dies); the prune:false wall protects platform STRUCTURE
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2

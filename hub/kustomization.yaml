@@ -13,4 +13,4 @@ resources:
   - ../spokes/appsets/plain.yaml
   - apps/platform.yaml
   - apps/content.yaml
-  - ../spokes/appsets/certs.yaml
+  - apps/certs.yaml

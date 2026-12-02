@@ -17,3 +17,4 @@ generators:
   - ksops-generator.yaml
 resources:
   - project.yaml
+  - certs-app.yaml
