@@ -57,6 +57,11 @@ metadata:
 spec:
   parentRefs:
   - name: argo
+    # EXPLICIT namespace: ArgoCD's gateway-api resolver does NOT
+    # default an unknown-kind (ListenerSet) parentRef to the route's
+    # namespace — it resolves against "" and the sync fails
+    # 'HTTPRoute "" not found' (live-proven). Same-ns + explicit.
+    namespace: argocd
     kind: ListenerSet
     group: gateway.networking.k8s.io
     sectionName: https
