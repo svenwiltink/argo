@@ -15,7 +15,7 @@ metadata:
   name: k8x0s-podinfo
   namespace: argocd
 spec:
-  project: fleet
+  project: k8x0s
   source:
     repoURL: ghcr.io/stefanprodan/charts
     chart: podinfo

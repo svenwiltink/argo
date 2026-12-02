@@ -38,8 +38,10 @@ components/   gateway-public + ztunnel-relay (VERBATIM from v3)
 **Add a spoke**: `mkdir spokes/clusters/<name>/` + the identity
 build (`values.yaml` with `name:`, the sops'd
 `cluster-secret.enc.yaml` — the config is the JSON REST CONFIG —
-and the ksops `kustomization.yaml` + generator pair) + the optional
-`charts/`/`plain/` dirs → `make check` → push.
+the ksops `kustomization.yaml` + generator pair, and the spoke's
+AppProject `project.yaml` — the per-spoke admission wall, applied
+hub-side by the identity app) + the optional `charts/`/`plain/`
+dirs → `make check` → push.
 **No manual apply step** — the v3 cold-start deadlock (the RSIP
 circle) is gone by construction: the ApplicationSet controller
 reads the repo, not a provider object someone must apply. Expect

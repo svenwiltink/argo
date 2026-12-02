@@ -1,0 +1,37 @@
+# k8x0s's SPOKE PROJECT — the per-spoke admission wall, applied
+# HUB-side by the identity app (beside the cluster secret: both are
+# REGISTRATION objects; nothing in this dir targets the spoke).
+# The walls, independent of any RBAC: destinations — this spoke +
+# the hub's argocd ns ONLY (the identity secret, the charts wrapper
+# and the inner Applications live there); a spoke app can never
+# target another cluster. sourceRepos — the platform repos + THIS
+# spoke's chart repos (podinfo's OCI). RBAC rides spec.roles later,
+# bound to keycloak groups, for free. The kind whitelists stay OPEN
+# v1 — the platform/base apps mint many cluster kinds (CRDs,
+# webhooks, RBAC, CNPs); tightening them is a follow-up refinement.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: k8x0s
+  namespace: argocd
+spec:
+  description: the k8x0s spoke
+  sourceRepos:
+    - ssh://git@github.com/svenwiltink/flux2.git
+    - https://istio-release.storage.googleapis.com/charts
+    - https://charts.jetstack.io
+    - https://github.com/cert-manager/cert-manager.git
+    - https://victoriametrics.github.io/helm-charts
+    - https://github.com/kubernetes-sigs/gateway-api.git
+    - ghcr.io/stefanprodan/charts
+  destinations:
+    - name: k8x0s
+      namespace: "*"
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

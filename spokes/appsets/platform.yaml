@@ -42,7 +42,7 @@ spec:
       annotations:
         argocd.argoproj.io/sync-wave: "1"
     spec:
-      project: fleet
+      project: "{{.name}}"
       sources:
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main

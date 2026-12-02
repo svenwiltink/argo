@@ -4,7 +4,8 @@ would generate what the tree promises, WITHOUT a live argocd.
 
 The drift wall, both ways:
   * every spokes/clusters/<name>/ dir carries BOTH registration
-    anchors (values.yaml + cluster-secret.enc.yaml) and the values'
+    anchors (values.yaml + cluster-secret.enc.yaml) and its
+    AppProject (project.yaml, name == the dir), the values'
     `name` == the dir name (the appsets' destination)
   * the appsets agree on repoURL + the generators' path patterns
   * an optional dir, when present, carries content (charts/ >= 1
@@ -52,6 +53,18 @@ def main():
             fail(f"{name}: missing values.yaml (the appsets' anchor)")
         if not sec.exists():
             fail(f"{name}: missing cluster-secret.enc.yaml (the registration)")
+        proj = d / "project.yaml"
+        if not proj.exists():
+            fail(f"{name}: missing project.yaml (the spoke's AppProject)")
+        else:
+            pt = proj.read_text()
+            if not re.search(r"^kind: AppProject$", pt, re.M):
+                fail(f"{name}: project.yaml is not an AppProject")
+            pm = re.search(r"^  name: (\S+)$", pt, re.M)
+            if not pm:
+                fail(f"{name}: project.yaml carries no metadata.name")
+            elif pm.group(1) != name:
+                fail(f"{name}: project.yaml name={pm.group(1)} != the dir name")
         if vals.exists():
             t = vals.read_text()
             m = re.search(r"^name:\s*(\S+)", t, re.M)

@@ -34,6 +34,9 @@ spec:
       annotations:
         argocd.argoproj.io/sync-wave: "0"
     spec:
+      # THE REGISTRAR STAYS IN `fleet` — a spoke project cannot
+      # bootstrap itself; this app APPLIES the project, so it must
+      # live outside it.
       project: fleet
       source:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git

@@ -117,7 +117,7 @@ VIP + needs a DNS update.
 
 ## 3. Add a spoke (the k8x0s record — every step live-proven 12-02)
 
-The registration is FOUR files in `spokes/clusters/<name>/`:
+The registration is FIVE files in `spokes/clusters/<name>/`:
 
 ```text
 values.yaml             name: <name> (+ optional pins: istioVersion /
@@ -126,7 +126,16 @@ values.yaml             name: <name> (+ optional pins: istioVersion /
                         range never matches prereleases)
 cluster-secret.enc.yaml the ArgoCD cluster secret, sops'd
 kustomization.yaml      the identity build: generators: [ksops-generator.yaml]
+                        + resources: [project.yaml]
 ksops-generator.yaml    the ksops KRM config (files: [cluster-secret.enc.yaml])
+project.yaml            the spoke's AppProject — the per-spoke ADMISSION
+                        wall, applied hub-side by the identity app beside
+                        the secret: destinations pinned to [the spoke (any
+                        ns) + the hub's argocd ns] — a spoke app can never
+                        target another cluster; sourceRepos = the platform
+                        repos + the spoke's chart repos. Copy k8x0s's, set
+                        the name, add your chart repos. The identity app
+                        itself (the registrar) stays in `fleet`.
 ```
 
 **THE CLUSTER SECRET'S config IS THE JSON REST CONFIG.** ArgoCD
