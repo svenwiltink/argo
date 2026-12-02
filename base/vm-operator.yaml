@@ -1,6 +1,7 @@
 # victoria-metrics-operator — the fleet's chart values (from the v3
 # HelmRelease: the chart carried no values; the CRD chart is a
-# separate source in the appset, pinned at 0.15.2).
+# separate source, pinned at 0.15.2 — in the PLATFORM appset on
+# spokes (the cold-boot order), in the hub-base app on the hub).
 # THE WEBHOOK WALL (v3 lesson, kept): the operator's ADMISSION
 # WEBHOOK is the real schema, not the lax CRD — spoke-side VMCrime
 # objects must satisfy it or be created with v1beta1api.

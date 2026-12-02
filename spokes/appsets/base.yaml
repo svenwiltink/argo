@@ -167,12 +167,15 @@ spec:
     spec:
       project: fleet
       sources:
+        # NOTE — NO crds source here: the vm CRDs ride the PLATFORM
+        # appset on spokes (the cold-boot order: the platform app's
+        # VMAgent CRs need their CRDs in wave 1, before this wave-2
+        # app could ever deliver them). The HUB's vmoperator app
+        # (hub/apps/platform.yaml) keeps its own crds source — the hub
+        # has no platform app.
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main
           ref: values
-        - repoURL: https://victoriametrics.github.io/helm-charts
-          chart: victoria-metrics-operator-crds
-          targetRevision: "0.15.2"
         - repoURL: https://victoriametrics.github.io/helm-charts
           chart: victoria-metrics-operator
           targetRevision: '{{ get . "vmOperatorVersion" | default "0.68.x" }}'

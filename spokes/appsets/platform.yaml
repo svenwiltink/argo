@@ -44,6 +44,17 @@ spec:
     spec:
       project: fleet
       sources:
+        # THE VM CRDs (the cold-boot order — designed + live-proven at
+        # the k8x0s onboarding 12-02): the relay's VMAgent/VMPodScrape
+        # CRs ride THIS app (wave 1), but their CRDs shipped with the
+        # vm-operator app (wave 2) — a fresh spoke DEADLOCKS: wave 2 is
+        # health-gated behind wave 1, and wave 1's CRs cannot apply
+        # without the CRDs. ArgoCD applies CRDs before CRs WITHIN one
+        # app — so the CRDs ride HERE and spokes-base-vmoperator ships
+        # the operator chart only.
+        - repoURL: https://victoriametrics.github.io/helm-charts
+          chart: victoria-metrics-operator-crds
+          targetRevision: "0.15.2"
         # THE GATEWAY-API CRDs, DE-VENDORED (the experimental channel —
         # ListenerSets — at the pinned upstream tag, same as the hub's
         # gateway app): ArgoCD applies CRDs before CRs within one app.
@@ -55,6 +66,20 @@ spec:
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main
           path: spokes/platform
+          kustomize:
+            # THE PER-SPOKE CLUSTER STAMP (v3's RS-patch vehicle,
+            # argo-native): the relay's VMAgent remote-writes carry
+            # cluster=<name> — an unstamped spoke cannot be boxed in
+            # the fleet graph.
+            patches:
+              - target:
+                  kind: VMAgent
+                  name: ztunnel-relay
+                patch: |-
+                  - op: add
+                    path: /spec/externalLabels
+                    value:
+                      cluster: "{{.name}}"
       destination:
         # the CLUSTER SECRET registered by the identity appset
         name: "{{.name}}"

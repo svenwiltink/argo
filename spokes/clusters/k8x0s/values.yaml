@@ -1,0 +1,8 @@
+# k8x0s's REGISTRATION VALUES — the appsets' files-generator anchor.
+# `name` is REQUIRED (the appsets' destination + app names). The
+# optional pins are v3's baseOverride WITHOUT the overlay: a version
+# pin is now a value (the istio-1.31 test would be
+# `istioVersion: 1.31.0-rc.0` — the EXACT version: a range like
+# 1.31.x never matches prereleases).
+name: k8x0s
+# istioVersion: 1.30.x   # the baseOverride door, commented: fleet default

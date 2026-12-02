@@ -1,0 +1,6 @@
+apiVersion: ksops.io/v1alpha1
+kind: ksops
+metadata:
+  name: k8x0s-cluster-secret
+files:
+  - cluster-secret.enc.yaml
