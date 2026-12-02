@@ -57,14 +57,27 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: istio-system
-  # istiod INJECTS the CA bundle into its validator webhooks at
-  # runtime; the chart renders them bare — a permanent OutOfSync
-  # (and a selfHeal fight) without this ignore (live-proven).
+  # istiod INJECTS at runtime into its validator webhooks: the CA
+  # bundle AND the istio.io/rev objectSelector (live-verified: the
+  # chart renders bare hooks; the live ones carry a 1460-char caBundle
+  # + the rev selector) — permanent OutOfSync (and a selfHeal fight)
+  # without this ignore. NAME-SCOPED: cert-manager's webhook configs
+  # stay fully managed.
   ignoreDifferences:
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
+      name: istio-validator-istio-system
       jqPathExpressions:
         - .webhooks[].clientConfig.caBundle
+        - .webhooks[].objectSelector
+        - .webhooks[].namespaceSelector
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      name: istiod-default-validator
+      jqPathExpressions:
+        - .webhooks[].clientConfig.caBundle
+        - .webhooks[].objectSelector
+        - .webhooks[].namespaceSelector
   syncPolicy:
     automated:
       # the platform wall, sync-time half (the deletion half is the
