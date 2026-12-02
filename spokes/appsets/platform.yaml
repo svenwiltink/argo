@@ -44,27 +44,6 @@ spec:
     spec:
       project: fleet
       sources:
-        # THE GATEWAY-API CRDs, DE-VENDORED (the experimental channel —
-        # ListenerSets — at the pinned upstream tag, same as the hub's
-        # gateway app): ArgoCD applies CRDs before CRs within one app.
-        # THE VM CRDs DO NOT RIDE HERE (live-proven at the k8x0s
-        # onboarding): the OPERATOR CHART embeds its own — newer —
-        # CRDs, and a second writer here left the platform app
-        # permanently 1500 lines OutOfSync behind the operator's
-        # schema. One writer: spokes-base-vmoperator carries the crds
-        # chart + the operator chart in ONE app (the hub's exact
-        # shape). COST: this app's VMAgent/VMPodScrape CRs fail their
-        # first sync(s) on a cold spoke until the vmoperator app's
-        # CRDs register — the app retry (15s×2 backoff, limit 10)
-        # covers the ~minutes gap. ACROSS apps NOTHING gates: the
-        # sync-wave annotations are per-appset constants (the
-        # onboarding race showed base apps installing before platform
-        # synced — the ordering is convergence, not orchestration).
-        - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
-          targetRevision: v1.7.0
-          path: config/crd/experimental
-          directory:
-            include: '*.yaml'
         - repoURL: ssh://git@github.com/svenwiltink/flux2.git
           targetRevision: main
           path: spokes/platform
@@ -82,6 +61,27 @@ spec:
                     path: /spec/externalLabels
                     value:
                       cluster: "{{.name}}"
+        # THE GATEWAY-API CRDs, DE-VENDORED—
+        # ListenerSets — at the pinned upstream tag, same as the hub's
+        # gateway app): ArgoCD applies CRDs before CRs within one app.
+        # THE VM CRDs DO NOT RIDE HERE (live-proven at the k8x0s
+        # onboarding): the OPERATOR CHART embeds its own — newer —
+        # CRDs, and a second writer here left the platform app
+        # permanently 1500 lines OutOfSync behind the operator's
+        # schema. One writer: spokes-base-vmoperator carries the crds
+        # chart + the operator chart in ONE app (the hub's exact
+        # shape). COST: this app's VMAgent/VMPodScrape CRs fail their
+        # first sync(s) on a cold spoke until the vmoperator app's
+        # CRDs register — the app retry (15s×2 backoff, limit 10)
+        # covers the ~minutes gap. ACROSS apps NOTHING gates: the
+        # sync-wave annotations are per-appset constants (the
+        # onboarding race showed base apps installing before platform
+        # synced — the ordering is convergence, not orchestration).
+        - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+          targetRevision: v1.7.0
+          path: config/crd/standard
+          directory:
+            include: '*.yaml'
       destination:
         # the CLUSTER SECRET registered by the identity appset
         name: "{{.name}}"

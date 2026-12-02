@@ -64,6 +64,19 @@ argocd repo add https://charts.jetstack.io --type helm --name jetstack
 argocd repo add https://victoriametrics.github.io/helm-charts --type helm --name victoria-metrics
 argocd repo add https://kiali.org/helm-charts --type helm --name kiali
 
+# 2c. SSO — the banaan keycloak (references/oidc.md): the client
+#     cluster-k8x0t-argo on realm k8xq5 (CONFIDENTIAL, Standard
+#     flow ON, direct grants OFF, redirect
+#     https://argo.k8x0t.svenwiltink.nl/auth/callback, webOrigins
+#     the bare host, `groups` as a DEFAULT client scope, 1h token
+#     lifespan), then the secret — NEVER in git, the values carry
+#     only the $oidc-keycloak:clientSecret REFERENCE:
+kubectl -n argocd create secret generic oidc-keycloak \
+  --from-literal=clientSecret=<the client's Credentials-tab secret>
+#     The local admin stays enabled (break-glass). Verify: the boot
+#     log "sso: true" + GET /auth/login → 303 to keycloak with
+#     client_id=cluster-k8x0t-argo.
+
 # 3. the engine + the root app
 helm install argocd argo/argo-cd -n argocd \
   -f bootstrap/argocd-values.yaml --wait
