@@ -79,6 +79,14 @@ project.yaml            the spoke's AppProject — the per-spoke ADMISSION
                         repos + the spoke's chart repos. Copy k8x0s's, set
                         the name, add your chart repos. The identity app
                         itself (the registrar) stays in `fleet`.
+override-<appset>.yaml  OPTIONAL per-appset helm overrides (override-istio /
+                        -certmanager / -vmoperator): present = merged ON
+                        TOP of the root's base/ values (helm merges
+                        valueFiles in order, later wins per-key); absent =
+                        silently skipped (ignoreMissingValueFileS — plural;
+                        the singular form is silently dropped by the
+                        appset render). Live-proven both directions
+                        (istiod cpu 100m→200m→100m).
 ```
 
 **THE CLUSTER SECRET'S config IS THE JSON REST CONFIG.** ArgoCD
@@ -185,11 +193,13 @@ kubectl run -n victoriametrics --rm -i --image=curlimages/curl \
   'http://vmsingle-internalmetrics:8429/prometheus/api/v1/query?query=count(%7Bcluster%3D%22<name>%22%7D)'
 ```
 
-STILL OPEN (observability, not registration): the kiali spoke
-reader — the spoke-side reader objects + the hub-side
-multi-cluster-secret (TokenRequest-minted, UID-bound); the spoke's
-`charts/` opt-in is the natural shape. The gateway/issuer/exposure
-set ships in `plain/` (live since the AppProjects run).
+The kiali spoke reader is LIVE: the reader rides the spoke's
+`charts/` opt-in (charts/kiali.yaml — the reader-only kiali-server
+chart) + the hub-side multi-cluster-secret (TokenRequest-minted,
+UID-bound — the ledger's rules). The gateway/issuer/exposure set
+ships in `plain/`. Verify: the kiali log `Discovered cluster ...
+Accessible=true` + `clusters=2`; kiali reads the remote istiod's
+CLUSTER_ID (the multicluster option) for the graph identity.
 
 ## 4. The standing checks
 
@@ -241,6 +251,7 @@ detail degrades to the data-plane edges.
 | Lesson (how we learned it) | Rule |
 |---|---|
 | `git add -A` committed the deploykey to every remote (filter-repo + force-push recovery) | credential files live at the root gitignored; commits stage EXPLICIT paths; `make check` before every push |
+| the strip-then-delete orphan trick raced the app controller: the finalizers were stripped ~4 minutes before the deletion (the commit + push in between) — the controller RE-ADDED them and k8x0s-plain's death cascaded (the podinfo ns + workload + the gateway died; the gateway's LB re-minted a FRESH VIP) | a finalizer strip buys SECONDS, not minutes: strip → delete in one breath; a gateway recreation = a NEW VIP — re-probe the LB + re-point the wildcard DNS before trusting the old record |
 | a batch died at `make check` before its `git add` — the pushed commits carried only part of the work (three times in one day) | run the gate BARE (never `make check \| tail`), then audit `git status` against the intended list |
 | a namespace transformer clobbered the kiali ALLOW into istio-system — TWICE; a level transformer injected a namespace into the cluster-scoped CNP | no kustomize namespace transformers anywhere; explicit `metadata.namespace` on every object (`make ns-check`) |
 | calico 3.31 did not enforce the CNP kind its policies assumed (a silent enforcement gap) | calico >= 3.32 is a hard prerequisite on any LE-issuing cluster |

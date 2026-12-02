@@ -161,5 +161,12 @@ A spoke = a dir with FIVE files + optional dirs:
 `charts/` and/or `plain/` — the opt-ins; the appsets' generators
 skip absent dirs natively.
 
+`override-<appset>.yaml` — the OPTIONAL per-appset helm overrides
+(override-istio / -certmanager / -vmoperator): present = merged
+ON TOP of the root's base values (helm merges valueFiles in
+order); absent = silently skipped (ignoreMissingValueFiles —
+the file IS the flag). Live-proven both directions 12-02
+(istiod cpu 100m→200m→100m).
+
 Onboarding = the five files + `make check` + push. NO manual apply.
 The step-by-step: setup.md; the races to expect: RUNBOOK §3.

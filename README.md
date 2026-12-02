@@ -36,7 +36,9 @@ verified end-to-end on the 12-02 clean reset).
 (`values.yaml` with `name:`, the sops'd `cluster-secret.enc.yaml`
 (config = the JSON REST CONFIG), the ksops `kustomization.yaml` +
 generator pair, the AppProject `project.yaml` — the per-spoke
-admission wall) + the optional `charts/`/`plain/` dirs →
+admission wall) + the optional `charts/`/`plain/` dirs + the
+optional per-appset helm overrides (`override-<appset>.yaml` —
+present = merged over the root's base values) →
 `make check` → push. **No manual apply** — the ApplicationSet
 controller reads the repo. Expect the cold-start races: RUNBOOK §3.
 
