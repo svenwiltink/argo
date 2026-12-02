@@ -1,0 +1,7 @@
+# The argo exposure as an explicit kustomize dir (the fleet's shape;
+# ArgoCD would accept the bare multi-doc yaml as a plain directory,
+# but explicit beats implicit — and the gate builds every content dir).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - exposure.yaml
