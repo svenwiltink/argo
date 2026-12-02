@@ -54,15 +54,22 @@ kubectl -n argocd create secret generic argocd-repo-flux2 \
 kubectl -n argocd label secret argocd-repo-flux2 \
   argocd.argoproj.io/secret-type=repository
 
-# 2b. the HELM repos — REGISTER them (type helm) or the UI's
-#     revision-metadata lookups treat them as GIT repos and die
-#     "error acquiring repo lock: ... repository not found"
-#     (live-proven 12-02: chart RENDERING works unregistered —
-#     the breakage is only in the metadata path, on app pages)
-argocd repo add https://istio-release.storage.googleapis.com/charts --type helm --name istio
-argocd repo add https://charts.jetstack.io --type helm --name jetstack
-argocd repo add https://victoriametrics.github.io/helm-charts --type helm --name victoria-metrics
-argocd repo add https://kiali.org/helm-charts --type helm --name kiali
+# 2b. the HELM repos — DECLARATIVE repo secrets (clean-run verified
+#     12-02: no `argocd repo add` CLI dance needed — ArgoCD ingests
+#     helm repos from labeled secrets exactly like the git one;
+#     the metadata path breaks without them: "error acquiring repo
+#     lock: ... repository not found" on every helm-URL app page):
+for r in "istio https://istio-release.storage.googleapis.com/charts" \
+         "jetstack https://charts.jetstack.io" \
+         "victoria-metrics https://victoriametrics.github.io/helm-charts" \
+         "kiali https://kiali.org/helm-charts"; do
+  set -- $r
+  kubectl -n argocd create secret generic repo-helm-$1 \
+    --from-literal=type=helm --from-literal=name=$1 \
+    --from-literal=url=$2 --from-literal=enableOCI=false
+  kubectl -n argocd label secret repo-helm-$1 \
+    argocd.argoproj.io/secret-type=repository
+done
 
 # 2c. SSO — the banaan keycloak (references/oidc.md): the client
 #     cluster-k8x0t-argo on realm k8xq5 (CONFIDENTIAL, Standard
