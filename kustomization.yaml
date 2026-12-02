@@ -1,0 +1,11 @@
+# THE REPO ROOT BUILD — the root Application's payload. The app's
+# source path is the REPO ROOT (not hub/): the hub build includes
+# ../spokes/appsets/*, and kustomize's load restrictor forbids
+# files ABOVE the build root — from here everything is inside.
+# The payload = hub/ (the app-of-apps: the wiring appsets + the
+# hub-level Applications). Nothing else builds at the root: the
+# spoke dirs are data (generators + app sources), not build roots.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - hub

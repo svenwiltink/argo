@@ -13,7 +13,11 @@ spec:
   source:
     repoURL: ssh://git@github.com/svenwiltink/flux2.git
     targetRevision: main
-    path: hub
+    # THE REPO ROOT, not hub/: the hub build includes
+    # ../spokes/appsets/* and kustomize's load restrictor forbids
+    # paths above the build root (live-proven: "file is not in or
+    # below the cached source hub").
+    path: .
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
