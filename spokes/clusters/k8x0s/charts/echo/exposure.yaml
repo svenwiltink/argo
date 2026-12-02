@@ -15,7 +15,7 @@ spec:
     group: gateway.networking.k8s.io
   listeners:
   - name: https
-    hostname: echo.banaan.k8x0t.svenwiltink.nl
+    hostname: echo.banaan.k8x0s.svenwiltink.nl
     port: 443
     protocol: HTTPS
     tls:
@@ -51,7 +51,7 @@ spec:
     group: gateway.networking.k8s.io
     sectionName: https
   hostnames:
-  - echo.banaan.k8x0t.svenwiltink.nl
+  - echo.banaan.k8x0s.svenwiltink.nl
   rules:
   - backendRefs:
     - name: echo
@@ -63,7 +63,7 @@ apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
   name: echo-allow
-  namespace: istio-ingress
+  namespace: banaan
 spec:
   targetRef:
     kind: Gateway
@@ -73,4 +73,4 @@ spec:
   rules:
   - to:
     - operation:
-        hosts: ["echo.banaan.k8x0t.svenwiltink.nl"]
+        hosts: ["echo.banaan.k8x0s.svenwiltink.nl"]
