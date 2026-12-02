@@ -25,15 +25,17 @@ def main():
     appsets = ROOT / "spokes" / "appsets"
     clusters = ROOT / "spokes" / "clusters"
 
-    # 1. the appsets' repoURL agreement (one fleet, one repo)
+    # 1. the appsets' FLEET repoURL agreement (external CRD sources
+    # like kubernetes-sigs/gateway-api are allowed; the fleet repo
+    # must be ONE and the same everywhere)
     urls = set()
     for f in appsets.glob("*.yaml"):
         t = f.read_text()
         for m in re.finditer(r"repoURL: (\S+)", t):
-            if "github.com" in m.group(1):
+            if "github.com/svenwiltink/" in m.group(1):
                 urls.add(m.group(1))
     if len(urls) != 1:
-        fail(f"the appsets disagree on repoURL: {sorted(urls)}")
+        fail(f"the appsets disagree on the fleet repoURL: {sorted(urls)}")
 
     # 2. the generators' anchors vs the tree (a hub-only fleet has
     # no spoke dirs — an absent/empty clusters dir is legal)
