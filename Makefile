@@ -74,7 +74,7 @@ ksops-install:
 build:
 	@for k in $$(find . -name kustomization.yaml -not -path './.git/*' | sort); do \
 	  d=$$(dirname "$$k"); \
-	  if grep -A2 '^generators:' "$$k" | grep -q 'ksops'; then \
+	  if grep -q '^  - ksops-generator.yaml' "$$k"; then \
 	    if [ -x "$(KSOPS_PLUGIN)" ]; then \
 	      SOPS_AGE_KEY_FILE=$(AGE_KEY) $(KUSTOMIZE) build --enable-alpha-plugins --enable-exec \
 	        --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
