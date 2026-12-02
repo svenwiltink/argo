@@ -1,5 +1,9 @@
-# cert-manager — the fleet's chart values (from the v3 HelmRelease:
-# the chart carried no values beyond placement; the app's
-# destination.namespace provides it).
-# installCRDs: the chart's crds.enabled default installs them.
-# (This file intentionally carries no values.)
+# cert-manager — the fleet's chart values.
+# THE GATEWAY-API FEATURE GATE (user call): the ClusterIssuer's
+# http01 solver is solver-type gatewayHTTPRoute (the istio-public
+# Gateway carries the ACME :80 hop — the RUNBOOK's live-proven v3
+# shape); that solver requires cert-manager's GatewayAPI feature
+# gate ON — without it every order fails 'the Gateway API solver
+# requires the GatewayAPI feature gate'.
+extraArgs:
+  - --feature-gates=GatewayAPI=true
