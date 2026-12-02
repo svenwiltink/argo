@@ -68,3 +68,5 @@ spec:
           backoff:
             duration: 15s
             factor: 2
+        syncOptions:
+          - ServerSideApply=true
