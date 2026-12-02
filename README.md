@@ -16,9 +16,9 @@ source of truth for opt-ins).
 
 | level | content | prune | side |
 |---|---|---|---|
-| identity (spokes, RS-rendered) | the hub Namespace + the sops'd kubeconfig secret (via the `identity` KS, flux-system) | ns: RS; secret: **true** | hub |
-| platform (spokes) / crds+base (hub) | namespaces + vendored gateway-api CRDs (+ the kiali reader on spokes) | **false** | spoke / hub |
-| base | the platform HELM — FILE picks of `base/` + `components/vm-operator`, the kubeConfig injection | **false** | hub |
+| identity (spokes, RS-rendered) | the hub Namespace + the sops'd kubeconfig secret + the REGISTRATION itself (via the `identity` KS, flux-system) | ns: RS; secret: **true** | hub |
+| platform (spokes) / crds+base (hub) | namespaces + vendored gateway-api CRDs + the ztunnel relay + the kiali/radar reader RBAC | **false** | spoke / hub |
+| base | the platform HELM — the `base/` build (istio + cert-manager + vm-operator) + the kubeConfig injection; a spoke declaring `baseOverride` swaps in its own overlay | **false** | hub |
 | charts | opt-in helm | **true** | hub |
 | plain | opt-in plain objects + CRs | **true** | spoke |
 
@@ -37,7 +37,10 @@ decrypting the credential), the platform (the spoke-side platform KS
 `kiali-remote` HelmRelease — the upstream chart, NO vendored RBAC),
 and the add-ons (the charts/plain KSs). The templates carry ONLY
 per-input values (namespaces, targetNamespace, the istio clusterName
-JSON-patches, the charts injection). The fleet list lives in the
+JSON-patches, the charts injection) + ONE generic conditional: the
+base KS's path — `<< if inputs.baseOverride >>` the spoke's own
+overlay `spokes/clusters/<name>/base` (which MUST build ON the fleet
+`base/` first), `<< else >>./base`. The fleet list lives in the
 spokes' OWN registration files (`spokes/clusters/<name>/input.yaml`
 — Static providers, collected by ONE identical label selector in
 all three RSs): the RS files NEVER change for membership, and
@@ -46,15 +49,16 @@ provider; no orphans). NEVER delete an RS lightly — each GCs
 exactly its own slice (deleting `rs-addons` alone = every spoke's
 opt-ins, scoped).
 
-Onboarding = the spoke's dir under `spokes/clusters/<name>/` + one
-line in the list; decommission = the reverse — the RS garbage-collects
-exactly that input's rendered wiring (probe-proven: the other spokes
-survive). `make check` FAILS if the list and the directory tree
-disagree in either direction (the drift wall). The input identity is
-`adler32("<rs-namespace>/<spoke>")` — stable through the generator
-removal (the swap of input source GC'd nothing; the KSs kept their
-ages), and only a spoke rename re-identifies it — one add-on churn
-cycle, avoidable with the suspend-first recipe (RUNBOOK §13).
+Onboarding = the spoke's dir under `spokes/clusters/<name>/` (the
+registration trio, RUNBOOK Procedure 2); the RS files are untouched.
+`make check` renders every RS per registration and FAILS on any
+mismatch — a registration without its dir, a dir without a
+registration, an override without its key or the reverse (the drift
+wall, both ways). THE INPUT ID IS PROVIDER-UID-DERIVED — anything
+that recreates the provider (a rename, a delete + re-apply)
+re-identifies it and the RS GCs + re-renders that spoke's wiring:
+one add-on churn cycle, avoidable with the suspend-first recipe
+(RUNBOOK §13).
 
 (A generator-driven variant — the `source-watcher` component scanning
 `spokes/clusters/` into labeled ExternalArtifacts feeding ONE fleet
@@ -72,18 +76,20 @@ fluxcd-v3/
 ├── Makefile                    build / ns-check / sops-verify /
 │                               spoke-class-check / rs-render-check
 │                               — `make check` gates every commit
-├── RUNBOOK.md                  §10 the spoke procedure, §13 the chain
+├── RUNBOOK.md                  THE TWO PROCEDURES (hub / spoke),
+│                               §10 the spoke detail, §13 the chain
 ├── base/                       THE FLEET PLATFORM: the helm library
 │                              # (istio ambient, cert-manager, vm-operator)
 │                              # + kustomization.yaml — the ONE platform
 │                              # build the hub includes and every spoke's
 │                              # base KS points at (namespaces UNPICKED
 │                              # beside the charts)
-├── components/                 the SPOKE-SHARED library — ztunnel-
-│                               relay ONLY (vm-operator lives in base/,
-│                               the kiali reader in the upstream chart)
-│                               BY FILE (helm → hub-side levels;
-│                               plain → spoke-side levels)
+├── components/                 the SHARED opt-in library:
+│                               ├── ztunnel-relay (the spoke telemetry)
+│                               └── gateway-public ★ the opt-in public
+│                                   gateway (Gateway + provisioner
+│                                   ConfigMap + redirect + LB DENY +
+│                                   the istio-ingress ns)
 ├── hub/                        the HUB cluster (the FI syncs ./hub)
 │   ├── crds/ base/ charts/ plain/   the four levels + the app
 │   │                           objects (kiali, flux-web, relay)
@@ -95,20 +101,23 @@ fluxcd-v3/
     ├── rs-addons.yaml           ★   (the KSs + the kiali HR) / add-ons
     ├── platform/               the shared spoke-side platform build
     │                           (namespaces + vendored CRDs + the
-    │                           kiali reader + the ztunnel relay;
-    │                           kubeConfig'd)
-    ├── base/                    the shared platform-HELM build (the
-    │                           base/ file picks + the kubeConfig
-    │                           injection; hub-side, prune: false)
+    │                           kiali/radar reader RBAC + the ztunnel
+    │                           relay; kubeConfig'd)
     └── clusters/
         └── k8x0s/              ★ A SPOKE — exists iff this dir does:
-            ├── kubeconfig.enc.yaml   the sops'd admin kubeconfig
-            ├── kustomization.yaml    the identity build (credential)
-            ├── charts/               opt-in helm (podinfo)
-            └── plain/                opt-in plain (the spoke's
-                                     own dirs — podinfo's ns +
-                                     exposure, the public gateway
-                                     profile, the LE issuer)
+            ├── input.yaml           the REGISTRATION (RSIP: the
+            │                        name + optional baseOverride)
+            ├── kubeconfig.enc.yaml  the sops'd admin kubeconfig
+            ├── kustomization.yaml   the identity build (credential
+            │                        + registration)
+            ├── base/                the istio-1.31 OVERRIDE (the
+            │                        baseOverride door; MUST include
+            │                        ../../../../base first)
+            ├── charts/              opt-in helm (podinfo)
+            └── plain/               opt-in plain (the gateway
+                                     component include (+ the replica
+                                     patch), the LE issuer, the app
+                                     exposures)
 ```
 
 ## Component catalog
@@ -123,18 +132,18 @@ kiali-operator's helm, flux-web folded into its app dir, acme-solver,
 the LE issuer, radar — the gitops dashboard, read-only, in the mesh).
 THE PUBLIC GATEWAY is components/gateway-public — an opt-in component
 included by the hub (hub/plain/gateway/public) and by any spoke with
-an ingress (spokes/clusters/<name>/plain/gateway); host-specific ALLOWs
-and exposures stay with their apps. `components/` keeps
-only ztunnel-relay (the spoke telemetry). The kiali reader ships as
-THE UPSTREAM CHART (an RS-rendered HelmRelease per spoke pulls
-kiali-server from kiali's own helm repo — no vendored RBAC). Podinfo
-— k8x0s-only — lives in the spoke's own dirs. k8x0s is also the one
-spoke with a PUBLIC GATEWAY: the hub profile's spoke-local port in
-its plain build (the `istio-public` Gateway + the LB-range DENY + the
-:80 redirect + its own LE issuer, `plain/gateway/` + `plain/issuer/`)
-— podinfo's exposure (ListenerSet/route/cert/ALLOW — the k8x0t TLS
-shape, radar's twin) rides its app dir. A cluster's layer builds include exactly what it
-runs.
+an ingress (spokes/clusters/<name>/plain/gateway — a thin include;
+per-spoke deviations are patches there, e.g. k8x0s's replica
+override). Host-specific ALLOWs and exposures stay with their apps.
+`components/` also keeps ztunnel-relay (the spoke telemetry). The
+kiali reader ships as THE UPSTREAM CHART (an RS-rendered HelmRelease
+per spoke pulls kiali-server from kiali's own helm repo — no
+vendored RBAC); the spoke-side reader RBAC for kiali AND radar rides
+`spokes/platform`. Podinfo — k8x0s-only — lives in the spoke's own
+dirs, exposure and all. RADAR (hub-only) is the gitops dashboard
+behind its own OIDC login (keycloak, the flux-admin group gate) with
+the merged-kubeconfig multi-cluster view (a reader file per spoke).
+A cluster's layer builds include exactly what it runs.
 
 **Fleet observability** (RUNBOOK §12): the hub Kiali observes every
 spoke — disjoint meshes, zero coupling: the reader RBAC on each
@@ -146,9 +155,10 @@ single fleet-wide endpoint; spokes keep no local store.
 
 **Prerequisites (imperative, HUB only — RUNBOOK §1–4)**: the
 flux-operator helm release, the `flux-system-git-auth` secret, the
-`sops-age` secret, ONE FluxInstance (+ the `source-watcher`
-component — patched live; the FI is bootstrapped outside git). **A
-spoke needs NONE of that** — its only credential is the kubeconfig,
+`sops-age` secret, ONE FluxInstance (the FI is bootstrapped outside
+git; the four stock components — the `source-watcher` FI component
+rode the removed generator experiment and is gone). **A spoke needs
+NONE of that** — its only credential is the kubeconfig,
 sops'd hub-side.
 
 ## Rules the tree encodes
@@ -172,9 +182,11 @@ sops'd hub-side.
   merge would REPLACE the values map (the meshConfig wipe risk).
 - **No dependency chains between Kustomizations** — CRD-before-CR
   converges via retries.
-- **The ResourceSet template carries ONLY per-input values** — the
-  platform content stays in `spokes/platform` + `spokes/base` (the
-  `base/` file picks — the single source of truth).
+- **The ResourceSet template carries ONLY per-input values + the one
+  generic conditional** — the platform content stays in
+  `spokes/platform` and the `base/` build (the single source of
+  truth); per-spoke platform deviations ride the `baseOverride`
+  overlay, never the template.
 - **NEVER delete the `spokes` ResourceSet** — it renders EVERY
   spoke's wiring; its GC is fleet-wide. Decommissioning is per-dir
   (RUNBOOK §10).
@@ -203,7 +215,9 @@ class walls.
 
 ## Bootstrapping
 
-RUNBOOK.md — the ordered procedure (prerequisites → operator →
-secrets → FluxInstance → verify → opt-ins), the SPOKE procedure
-(§10: mkdir + kubeconfig + push — zero registration), the input
-chain + its probe evidence (§13), and the incident ledger (§9).
+RUNBOOK.md — THE TWO PROCEDURES (1: deploy a hub — prerequisites →
+operator → secrets → FluxInstance → the cold-start break → verify →
+opt-ins; 2: add a spoke — the registration trio → the opt-ins → the
+ONE manual apply → the observability wiring), the spoke DETAIL
+(§10), the input chain + its probe evidence (§13), and the incident
+ledger (§9).
