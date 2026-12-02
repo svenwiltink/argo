@@ -3,10 +3,10 @@
 #
 # The walls that survive the ArgoCD twist, one target each:
 #
-#   build          every kustomize tree that ArgoCD would render,
-#                  renders locally too (ksops dirs excepted — the
-#                  local kustomize lacks the exec plugin; sops-verify
-#                  covers their secrets instead)
+#   build          EVERY kustomization in the tree renders locally
+#                  (found by find, not hardcoded; ksops dirs excepted
+#                  — the local kustomize lacks the exec plugin, so
+#                  sops-verify covers their secrets instead)
 #   ns-check       no kustomize-level namespace transformers —
 #                  explicit metadata.namespace everywhere
 #   sops-verify   every *.enc.yaml decrypts with the fleet key
@@ -30,28 +30,20 @@ check: build ns-check sops-verify appset-render
 	@echo "gate green"
 
 # --- build --------------------------------------------------------------
-# The fixed trees first (fast, order-independent), then the loops:
-# every app-content dir with a kustomization builds — unless it is
-# a ksops dir, which only ArgoCD's repo-server can render.
+# EVERY kustomization in the tree builds — found, not listed: new
+# dirs join the gate automatically. The single exception: a
+# kustomization that uses ksops can only render in ArgoCD's
+# repo-server (the local kustomize lacks the exec plugin) — those
+# are skipped, and sops-verify covers their secrets instead.
 
 build:
-	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone hub > /dev/null
-	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone spokes/platform > /dev/null
-	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone components/gateway-public > /dev/null
-	@for d in hub/content/*/ base/certs/*/; do \
-	  [ -f "$$d/kustomization.yaml" ] || continue; \
-	  grep -q 'ksops' "$$d/kustomization.yaml" && continue; \
+	@for k in $$(find . -name kustomization.yaml -not -path './.git/*'); do \
+	  d=$$(dirname "$$k"); \
+	  grep -q 'ksops' "$$k" && continue; \
 	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
 	    || { echo "build: FAIL $$d" >&2; exit 1; }; \
 	done
-	@for d in $(SPOKE_DIRS); do \
-	  p=spokes/clusters/$$d/plain; \
-	  [ -f "$$p/kustomization.yaml" ] || continue; \
-	  grep -q 'ksops' "$$p/kustomization.yaml" && continue; \
-	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$p" > /dev/null \
-	    || { echo "build: FAIL $$p" >&2; exit 1; }; \
-	done
-	@echo "  (ksops dirs build only in ArgoCD's repo-server; sops-verify covers them)"
+	@echo "build: every kustomization renders (ksops dirs excepted)"
 
 # --- ns-check -----------------------------------------------------------
 # A top-level `namespace:` in any kustomization.yaml is the
