@@ -1,0 +1,6 @@
+# k8x0s's istio override — the per-spoke helm door (merged ON TOP
+# of the root's base/istio/istiod.yaml; presence = applied).
+pilot:
+  resources:
+    requests:
+      cpu: 420m
