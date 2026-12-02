@@ -12,12 +12,19 @@ metadata:
   name: banaan-wildcard-to-banaan
   namespace: istio-ingress
 spec:
-  # WHO may reference: the banaan namespace's ListenerSets
-  # (the from-entry's shape: group+kind+namespace — a `name` is not
-  # a field here; the CRD demands `namespace`, live-proven)
+  # WHO may reference — the SPEC's from-entry names the
+  # REFERENCING OBJECT KINDS (not the namespace object): the
+  # ListenerSet in banaan owns the listener; istiod's message
+  # ("not accessible to a Gateway in namespace banaan") reads it as
+  # the Gateway kind too — both entries cover the implementation's
+  # attribution (live-proven: the Namespace-kind form was refused
+  # RefNotPermitted).
   from:
-    - group: ""
-      kind: Namespace
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      namespace: banaan
+    - group: gateway.networking.k8s.io
+      kind: Gateway
       namespace: banaan
   # WHAT they may reference: the shared wildcard secret, and nothing
   # else in this namespace
