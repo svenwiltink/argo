@@ -19,10 +19,10 @@ spec:
     matchLabels:
       relay.transip.dev/target: ztunnel
   remoteWrite:
-    # the HUB relay's LB VIP (89-41-171-141 — the FRESH hub's, updated
-    # at the k8x0s onboarding 12-02; the ported v3 address was the old
-    # hub's). A hub LB rebuild = new VIP: re-point HERE.
-    - url: "http://89-41-171-141.haip.transip.net:8429/api/v1/write"
+    # the HUB relay's LB (a hub LB rebuild = new hostname:
+    # re-point HERE — setup.md §5; clean-run 12-02:
+    # 89-41-171-201.haip.transip.net).
+    - url: "http://89-41-171-201.haip.transip.net:8429/api/v1/write"
   resources:
     requests:
       cpu: 25m
