@@ -69,17 +69,20 @@ argocd repo add https://kiali.org/helm-charts --type helm --name kiali
 #     flow ON, direct grants OFF, redirect
 #     https://argo.k8x0t.svenwiltink.nl/auth/callback, webOrigins
 #     the bare host, `groups` as a DEFAULT client scope, 1h token
-#     lifespan), then the secret — NEVER in git, the values carry
-#     only the $oidc-keycloak:clientSecret REFERENCE:
-kubectl -n argocd create secret generic oidc-keycloak \
-  --from-literal=clientSecret=<the client's Credentials-tab secret>
+#     lifespan). AFTER the helm install (argocd-secret must exist
+#     first), the clientSecret rides argocd-secret's DOTTED KEY —
+#     the values reference it via the NO-COLON default form
+#     ($oidc.keycloak.clientSecret; the named-secret $ref form is
+#     flaky, see the argocd-fleet reference):
+kubectl -n argocd patch secret argocd-secret --type merge \
+  -p '{"stringData":{"oidc.keycloak.clientSecret":"<the Credentials-tab secret>"}}'
 #     The local admin stays enabled (break-glass). Verify: the boot
 #     log "sso: true" + GET /auth/login → 303 to keycloak with
 #     client_id=cluster-k8x0t-argo.
 
-# 3. the engine + the root app
+# 3. the engine + the root app (PIN the live-proven chart version)
 helm install argocd argo/argo-cd -n argocd \
-  -f bootstrap/argocd-values.yaml --wait
+  --version 10.20.4 -f bootstrap/argocd-values.yaml --wait
 kubectl apply -f bootstrap/project.yaml -f bootstrap/root-app.yaml
 ```
 
@@ -93,6 +96,15 @@ kubectl apply -f bootstrap/project.yaml -f bootstrap/root-app.yaml
    the DNS wildcard, then the exposures verify —
    `curl -kI https://argo.<name>.svenwiltink.nl` → 200, kiali → its
    keycloak login.
+6. **The telemetry relay VIP** (BEFORE the first spoke): the spoke
+   vmagents remote-write to the HUB relay's LB — a fresh hub mints
+   a fresh VIP. Dig it and pin it in the component, then push:
+
+```bash
+kubectl -n victoriametrics get svc vmsingle-relay \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+# → components/ztunnel-relay/vmagent.yaml's remoteWrite URL
+```
 
 ## 2. The LB-range probe — BEFORE the first cert
 
@@ -177,6 +189,13 @@ the EXPLICIT paths, push. **No manual apply** — the claim held live.
   ~3min git poll; force it with a no-op
   `kubectl annotate applicationset <name> x=now`). This is v3's
   cold-start deadlock MINUS the manual apply.
+- THE PROJECT-FLIP RACE (live-paid at the AppProjects ship): the
+  appsets re-render the spoke apps' SPECS quickly, but the spoke's
+  AppProject arrives via the identity app's CONTENT refresh — an
+  app may briefly error "application references project <name>
+  which does not exist". Close it: refresh=hard on the identity
+  app + the no-op-annotation nudge on the appsets; both halves
+  converge green.
 - **ACROSS APPSETS NOTHING GATES**: the sync-wave annotations are
   per-appset constants — base apps install concurrently with (even
   before) platform. Cold-boot correctness survives on four props:
