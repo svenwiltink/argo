@@ -20,7 +20,10 @@
 
 KUSTOMIZE ?= kustomize
 SOPS      ?= sops
-AGE_KEY    = .keys/flux.agekey
+# ABSOLUTE: kustomize's exec plugins run from a temp cwd — a
+# relative key path would leave ksops' sops invocation keyless
+# ("0 successful groups", live-proven).
+AGE_KEY    = $(CURDIR)/.keys/flux.agekey
 
 SPOKE_DIRS := $(shell ls spokes/clusters 2>/dev/null)
 
@@ -29,12 +32,41 @@ SPOKE_DIRS := $(shell ls spokes/clusters 2>/dev/null)
 check: build ns-check sops-verify appset-render
 	@echo "gate green"
 
+# --- ksops-install -------------------------------------------------------
+# ksops, LOCALLY (v4.5.1, the pinned version the repo-server runs):
+# the binary lands in kustomize's plugin-home layout —
+# <XDG_CONFIG_HOME>/kustomize/plugin/<group>/<version>/<Kind>/<Kind>
+# — which is how kustomize's --enable-exec discovers KRM functions.
+# After this, the gate builds the ksops dirs TOO (decrypted with the
+# fleet key, output to /dev/null): no more repo-server-only skips.
+# Without the plugin installed the gate still passes — those dirs
+# fall back to skipped (the gate runs on any checkout).
+
+KSOPS_VERSION ?= v4.5.1
+KSOPS_PLUGIN  = $(HOME)/.config/kustomize/plugin/ksops.io/v1alpha1/ksops/ksops
+
+ksops-install:
+	@mkdir -p $$(dirname $(KSOPS_PLUGIN))
+	@case "$$(uname -s)-$$(uname -m)" in \
+	  Darwin-arm64)  KSOPS_ASSET=ksops_4.5.1_Darwin_arm64.tar.gz ;; \
+	  Darwin-x86_64) KSOPS_ASSET=ksops_4.5.1_Darwin_x86_64.tar.gz ;; \
+	  Linux-x86_64)  KSOPS_ASSET=ksops_4.5.1_Linux_x86_64.tar.gz ;; \
+	  *) echo "ksops-install: unsupported platform $$(uname -s)-$$(uname -m)" >&2; exit 1 ;; \
+	esac; \
+	wget -qO /tmp/ksops.tgz \
+	  "https://github.com/viaduct-ai/kustomize-sops/releases/download/$(KSOPS_VERSION)/$$KSOPS_ASSET" \
+	  && tar -xzf /tmp/ksops.tgz -C /tmp ksops \
+	  && chmod +x /tmp/ksops && mv /tmp/ksops $(KSOPS_PLUGIN) \
+	  && rm /tmp/ksops.tgz \
+	  && echo "ksops installed: $(KSOPS_PLUGIN)"
+
 # --- build --------------------------------------------------------------
 # EVERY kustomization in the tree builds — found, not listed: new
-# dirs join the gate automatically. The single exception: a
-# kustomization that uses ksops can only render in ArgoCD's
-# repo-server (the local kustomize lacks the exec plugin) — those
-# are skipped (and said so), sops-verify covering their secrets.
+# dirs join the gate automatically. ksops dirs build wherever the
+# plugin is installed (the same exec-plugin flags + the plugin-home
+# layout the repo-server uses, plus the fleet key for decryption);
+# where it is not, they are skipped and said so (the gate runs on
+# any checkout, plugin or not).
 # Progress prints one line per tree (sorted): a user watching the
 # gate sees something cooking, and the full inventory is the
 # output.
@@ -43,14 +75,21 @@ build:
 	@for k in $$(find . -name kustomization.yaml -not -path './.git/*' | sort); do \
 	  d=$$(dirname "$$k"); \
 	  if grep -q 'ksops' "$$k"; then \
-	    echo "build:   $$d — skipped (ksops: repo-server only)"; \
+	    if [ -x "$(KSOPS_PLUGIN)" ]; then \
+	      SOPS_AGE_KEY_FILE=$(AGE_KEY) $(KUSTOMIZE) build --enable-alpha-plugins --enable-exec \
+	        --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
+	        || { echo "build: FAIL $$d (ksops)" >&2; exit 1; }; \
+	      echo "build:   $$d (ksops: decrypted locally)"; \
+	    else \
+	      echo "build:   $$d — skipped (no local ksops: make ksops-install)"; \
+	    fi; \
 	    continue; \
 	  fi; \
 	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
 	    || { echo "build: FAIL $$d" >&2; exit 1; }; \
 	  echo "build:   $$d"; \
 	done
-	@echo "build: every kustomization renders (ksops dirs excepted)"
+	@echo "build: every kustomization renders"
 
 # --- ns-check -----------------------------------------------------------
 # A top-level `namespace:` in any kustomization.yaml is the
