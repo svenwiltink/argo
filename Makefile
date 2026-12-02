@@ -34,14 +34,21 @@ check: build ns-check sops-verify appset-render
 # dirs join the gate automatically. The single exception: a
 # kustomization that uses ksops can only render in ArgoCD's
 # repo-server (the local kustomize lacks the exec plugin) — those
-# are skipped, and sops-verify covers their secrets instead.
+# are skipped (and said so), sops-verify covering their secrets.
+# Progress prints one line per tree (sorted): a user watching the
+# gate sees something cooking, and the full inventory is the
+# output.
 
 build:
-	@for k in $$(find . -name kustomization.yaml -not -path './.git/*'); do \
+	@for k in $$(find . -name kustomization.yaml -not -path './.git/*' | sort); do \
 	  d=$$(dirname "$$k"); \
-	  grep -q 'ksops' "$$k" && continue; \
+	  if grep -q 'ksops' "$$k"; then \
+	    echo "build:   $$d — skipped (ksops: repo-server only)"; \
+	    continue; \
+	  fi; \
 	  $(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone "$$d" > /dev/null \
 	    || { echo "build: FAIL $$d" >&2; exit 1; }; \
+	  echo "build:   $$d"; \
 	done
 	@echo "build: every kustomization renders (ksops dirs excepted)"
 
