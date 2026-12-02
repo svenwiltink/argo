@@ -30,7 +30,13 @@ spec:
       annotations:
         argocd.argoproj.io/sync-wave: "3"
     spec:
-      project: fleet
+      # THE PROJECT WALL (the concurrent instance's per-spoke design):
+      # the hub's certs app rides the fleet project (hub-only
+      # destinations); every spoke's certs app rides ITS OWN spoke
+      # project (spokes/clusters/<name>/project.yaml — the per-spoke
+      # admission wall). One quoted scalar, the same branch pattern
+      # as the destination.
+      project: '{{ if eq (index .path.segments 2) "k8x0t" }}fleet{{ else }}{{ index .path.segments 2 }}{{ end }}'
       source:
         repoURL: ssh://git@github.com/svenwiltink/flux2.git
         targetRevision: main
