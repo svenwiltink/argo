@@ -83,6 +83,19 @@ configs:
   # (RUNBOOK §1 step 2b).
   cm:
     timeout.reconciliation: 180s
+    # SSO — the fleet's keycloak (references/oidc.md): client
+    # cluster-k8x0t-argo on realm k8xq5, CONFIDENTIAL, groups as a
+    # DEFAULT scope (the trap). The clientSecret NEVER sits in git:
+    # the $<secret>:<key> reference resolves from the argocd-ns
+    # Secret `oidc-keycloak` (created imperatively at setup — the
+    # same law as the repo-credential secret).
+    url: https://argo.k8x0t.svenwiltink.nl
+    oidc.config: |
+      name: Banaan
+      issuer: https://keycloak.banaan.svenwiltink.nl/realms/k8xq5
+      clientID: cluster-k8x0t-argo
+      clientSecret: $oidc-keycloak:clientSecret
+      requestedScopes: ["openid", "profile", "email", "groups"]
     # THE EXEC-PLUGIN GATE: ksops is a KRM EXEC plugin — kustomize
     # refuses to run exec plugins without these flags (the ksops
     # README requirement; without it the ksops generators fail with
@@ -95,6 +108,16 @@ configs:
     # builds run LoadRestrictionsNone for the same reason — the repo
     # trusts itself.
     kustomize.buildOptions: --enable-alpha-plugins --enable-exec --load-restrictor LoadRestrictionsNone
+  # RBAC — deny-by-default (the chart default: policy.default ''):
+  # the flux-admin group (the OIDC groups claim, via the realm's
+  # groups scope) maps to full admin; the LOCAL admin
+  # (admin.enabled, the chart default) stays as the break-glass path.
+  # NOTE the chart's key shape: FLAT keys with literal dots
+  # (policy.csv / policy.default) — a nested `policy: {csv:}` map
+  # breaks the server-side apply ("expected string, got map").
+  rbac:
+    policy.csv: |
+      g, flux-admin, role:admin
   params:
     server.insecure: true
 applicationSet:
