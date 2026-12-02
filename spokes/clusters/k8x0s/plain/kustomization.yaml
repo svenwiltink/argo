@@ -1,0 +1,9 @@
+# k8x0s's PLAIN OPT-INS — everything applied TO the spoke. Today:
+# the ambient-enrolled podinfo ns. (The app's chart rides the
+# charts/ opt-in — a separate app; the ns lives HERE because
+# CreateNamespace would mint it bare and selfHeal would fight this
+# label.)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - podinfo-ns.yaml

@@ -1,0 +1,37 @@
+# k8x0s's opt-in helm — podinfo. The v4 shape: an Application with
+# an OCI helm source (ghcr.io — REGISTERED on the hub: OCI helm
+# repos MUST be declared, unlike https helm repos; RUNBOOK §1 2b).
+# ArgoCD renders the chart + applies to the spoke directly.
+#
+# The NAMESPACE does NOT ride here: CreateNamespace would mint a
+# BARE ns and selfHeal would then FIGHT the ambient label that the
+# plain/ opt-in applies (the fleet convention — mesh identity + L4
+# telemetry legs). The labeled ns rides plain/podinfo-ns.yaml; this
+# app's first sync(s) fail until it lands — the retry block covers
+# the gap (the fleet's cold-race law, RUNBOOK §3).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8x0s-podinfo
+  namespace: argocd
+spec:
+  project: fleet
+  source:
+    repoURL: ghcr.io/stefanprodan/charts
+    chart: podinfo
+    targetRevision: 6.7.x
+    helm:
+      values: |
+        replicaCount: 1
+  destination:
+    name: k8x0s
+    namespace: podinfo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
