@@ -40,15 +40,6 @@ metadata:
 spec:
   project: fleet
   sources:
-    # THE GATEWAY-API CRDs, DE-VENDORED: the experimental channel
-    # (ListenerSets) from the upstream repo at a pinned tag — the
-    # same pattern as cert-manager's CRD source (ArgoCD never
-    # renders a chart's crds/ dir, and vendored bundles rot).
-    - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
-      targetRevision: v1.7.0
-      path: config/crd/experimental
-      directory:
-        include: '*.yaml'
     - repoURL: ssh://git@github.com/svenwiltink/flux2.git
       targetRevision: main
       path: hub/content/gateway
@@ -65,11 +56,6 @@ spec:
         duration: 15s
         factor: 2
     syncOptions:
-      # THE BIG-CRD WALL (live-proven): the httproutes CRD exceeds the
-      # 256KB last-applied-configuration annotation limit — client-side
-      # apply DROPPED it (every other CRD landed; this one 'not found'
-      # on the API while the object list showed 9). ServerSideApply
-      # carries no such annotation.
       - ServerSideApply=true
 ---
 apiVersion: argoproj.io/v1alpha1

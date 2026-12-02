@@ -48,6 +48,12 @@ spec:
       helm:
         valueFiles:
           - $values/base/istio/ztunnel.yaml
+    # THE GATEWAY-API CRDs
+    - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+      targetRevision: v1.7.0
+      path: config/crd/standard
+      directory:
+        include: '*.yaml'
   destination:
     server: https://kubernetes.default.svc
     namespace: istio-system
