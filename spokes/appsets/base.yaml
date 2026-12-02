@@ -43,7 +43,7 @@ spec:
           - path: "spokes/clusters/*/values.yaml"
   template:
     metadata:
-      name: "{{.values.name}}-base-istio"
+      name: "{{.name}}-base-istio"
       annotations:
         argocd.argoproj.io/sync-wave: "2"
     spec:
@@ -54,30 +54,30 @@ spec:
           ref: values
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: base
-          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
           helm:
             valueFiles:
               - $values/base/istio/istio-base.yaml
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: istiod
-          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
           helm:
             valueFiles:
               - $values/base/istio/istiod.yaml
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: cni
-          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
           helm:
             valueFiles:
               - $values/base/istio/cni.yaml
         - repoURL: https://istio-release.storage.googleapis.com/charts
           chart: ztunnel
-          targetRevision: "{{ default \"1.30.x\" .values.istioVersion }}"
+          targetRevision: "{{ get . "istioVersion" | default "1.30.x" }}"
           helm:
             valueFiles:
               - $values/base/istio/ztunnel.yaml
       destination:
-        name: "{{.values.name}}"
+        name: "{{.name}}"
         namespace: istio-system
       syncPolicy:
         automated:
@@ -111,7 +111,7 @@ spec:
           - path: "spokes/clusters/*/values.yaml"
   template:
     metadata:
-      name: "{{.values.name}}-base-certmanager"
+      name: "{{.name}}-base-certmanager"
       annotations:
         argocd.argoproj.io/sync-wave: "2"
     spec:
@@ -122,12 +122,12 @@ spec:
           ref: values
         - repoURL: https://charts.jetstack.io
           chart: cert-manager
-          targetRevision: "{{ default \"v1.18.x\" .values.certManagerVersion }}"
+          targetRevision: "{{ get . "certManagerVersion" | default "v1.18.x" }}"
           helm:
             valueFiles:
               - $values/base/cert-manager.yaml
       destination:
-        name: "{{.values.name}}"
+        name: "{{.name}}"
         namespace: cert-manager
       syncPolicy:
         automated:
@@ -161,7 +161,7 @@ spec:
           - path: "spokes/clusters/*/values.yaml"
   template:
     metadata:
-      name: "{{.values.name}}-base-vmoperator"
+      name: "{{.name}}-base-vmoperator"
       annotations:
         argocd.argoproj.io/sync-wave: "2"
     spec:
@@ -175,12 +175,12 @@ spec:
           targetRevision: "0.15.2"
         - repoURL: https://victoriametrics.github.io/helm-charts
           chart: victoria-metrics-operator
-          targetRevision: "{{ default \"0.68.x\" .values.vmOperatorVersion }}"
+          targetRevision: "{{ get . "vmOperatorVersion" | default "0.68.x" }}"
           helm:
             valueFiles:
               - $values/base/vm-operator.yaml
       destination:
-        name: "{{.values.name}}"
+        name: "{{.name}}"
         namespace: victoriametrics
       syncPolicy:
         automated:

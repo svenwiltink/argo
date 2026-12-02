@@ -38,7 +38,7 @@ spec:
           - path: "spokes/clusters/*/values.yaml"
   template:
     metadata:
-      name: "{{.values.name}}-platform"
+      name: "{{.name}}-platform"
       annotations:
         argocd.argoproj.io/sync-wave: "1"
     spec:
@@ -49,7 +49,7 @@ spec:
         path: spokes/platform
       destination:
         # the CLUSTER SECRET registered by the identity appset
-        name: "{{.values.name}}"
+        name: "{{.name}}"
         namespace: istio-system
       syncPolicy:
         automated:
