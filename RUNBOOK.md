@@ -1,10 +1,10 @@
 # RUNBOOK — the fleet runbook (v4, ArgoCD-native)
 
-README.md = the shape + the two procedures in brief; DESIGN.md = the
-why; THIS file is the ops detail: the procedures step by step, the
-standing checks, the recipes, the incident ledger. The v3 record
-(flux wiring, ResourceSets, the cutover ledgers, the generator
-history) is git history: `git log --follow -- RUNBOOK.md`.
+setup.md = the from-zero bootstrap path; README.md = the shape;
+DESIGN.md = the why; THIS file is the ops detail: the races, the
+traps, the standing checks, the recipes, the incident ledger. The
+v3 record (flux wiring, ResourceSets, the cutover ledgers) is git
+history: `git log --follow -- RUNBOOK.md`.
 
 > **Keycloak mutations: in-pod kcadm** (supersedes the console-only
 > era, live-proven). `KUBECONFIG=~/.kube/fluxtest-k8xq5` (the
@@ -23,95 +23,19 @@ history) is git history: `git log --follow -- RUNBOOK.md`.
 
 ## 1. Deploy a hub
 
-Zero → a serving hub (the k8x0t shape). The engine installs OUTSIDE
-git (bootstrap/ — it cannot manage its own first bootstrap).
+**The procedure is setup.md** (verified end-to-end on the 12-02
+clean reset). The engine installs OUTSIDE git (bootstrap/ — it
+cannot manage its own first bootstrap). What setup.md does not
+spell out:
 
-- [ ] **Prereqs**: a TransIP cluster + its kubeconfig, the fleet sops
-      key (`.keys/flux.agekey`), and — on any cluster that issues via
-      Let's Encrypt — **calico >= 3.32** (the acme-solver admission
-      is a ClusterNetworkPolicy; verify:
-      `kubectl get crd clusternetworkpolicies.policy.networking.k8s.io`).
-- [ ] **Keycloak clients** for the self-authenticating apps (external
-      IdP; per client: CONFIDENTIAL, Standard flow ON, direct grants
-      OFF, the `groups` scope as a DEFAULT scope — the block above).
-- [ ] DNS wildcard `*.<name>.svenwiltink.nl` — created only AFTER
-      the gateway LB exists (step 5); nothing needs DNS before the
-      first cert.
-
-```bash
-# 1. the sops key (the repo-server mounts it at render time)
-kubectl create namespace argocd
-kubectl -n argocd create secret generic sops-age \
-  --from-file=.keys/flux.agekey
-
-# 2. the repo credential — REQUIRES the discovery label (a bare
-#    secret is INVISIBLE: apps fall back to anonymous ssh and die
-#    "error creating SSH agent")
-kubectl -n argocd create secret generic argocd-repo-flux2 \
-  --from-file=sshPrivateKey=deploykey \
-  --from-literal=url=ssh://git@github.com/svenwiltink/flux2.git \
-  --from-literal=type=git --from-file=sshKnownHosts=known_hosts
-kubectl -n argocd label secret argocd-repo-flux2 \
-  argocd.argoproj.io/secret-type=repository
-
-# 2b. the HELM repos — DECLARATIVE repo secrets (clean-run verified
-#     12-02: no `argocd repo add` CLI dance needed — ArgoCD ingests
-#     helm repos from labeled secrets exactly like the git one;
-#     the metadata path breaks without them: "error acquiring repo
-#     lock: ... repository not found" on every helm-URL app page):
-for r in "istio https://istio-release.storage.googleapis.com/charts" \
-         "jetstack https://charts.jetstack.io" \
-         "victoria-metrics https://victoriametrics.github.io/helm-charts" \
-         "kiali https://kiali.org/helm-charts"; do
-  set -- $r
-  kubectl -n argocd create secret generic repo-helm-$1 \
-    --from-literal=type=helm --from-literal=name=$1 \
-    --from-literal=url=$2 --from-literal=enableOCI=false
-  kubectl -n argocd label secret repo-helm-$1 \
-    argocd.argoproj.io/secret-type=repository
-done
-
-# 2c. SSO — the banaan keycloak (references/oidc.md): the client
-#     cluster-k8x0t-argo on realm k8xq5 (CONFIDENTIAL, Standard
-#     flow ON, direct grants OFF, redirect
-#     https://argo.k8x0t.svenwiltink.nl/auth/callback, webOrigins
-#     the bare host, `groups` as a DEFAULT client scope, 1h token
-#     lifespan). AFTER the helm install (argocd-secret must exist
-#     first), the clientSecret rides argocd-secret's DOTTED KEY —
-#     the values reference it via the NO-COLON default form
-#     ($oidc.keycloak.clientSecret; the named-secret $ref form is
-#     flaky, see the argocd-fleet reference):
-kubectl -n argocd patch secret argocd-secret --type merge \
-  -p '{"stringData":{"oidc.keycloak.clientSecret":"<the Credentials-tab secret>"}}'
-#     The local admin stays enabled (break-glass). Verify: the boot
-#     log "sso: true" + GET /auth/login → 303 to keycloak with
-#     client_id=cluster-k8x0t-argo.
-
-# 3. the engine + the root app (PIN the live-proven chart version)
-helm install argocd argo/argo-cd -n argocd \
-  --version 10.20.4 -f bootstrap/argocd-values.yaml --wait
-kubectl apply -f bootstrap/project.yaml -f bootstrap/root-app.yaml
-```
-
-4. **Converge**: the root app applies the repo root → `hub/` — the
-   five wiring appsets + the hub's own apps, wave-ordered (platform 1
-   → CRD-dependent 2 → gateway/issuer 3 → exposures 4). One Degraded
-   wave-1 appset blocks every later wave (the app-of-apps wave
-   gating). `kubectl -n argocd get applications` — all Synced/Healthy
-   within a few minutes.
-5. **The gateway + the first cert**: the LB-range probe (§2), then
-   the DNS wildcard, then the exposures verify —
-   `curl -kI https://argo.<name>.svenwiltink.nl` → 200, kiali → its
-   keycloak login.
-6. **The telemetry relay VIP** (BEFORE the first spoke): the spoke
-   vmagents remote-write to the HUB relay's LB — a fresh hub mints
-   a fresh VIP. Dig it and pin it in the component, then push:
-
-```bash
-kubectl -n victoriametrics get svc vmsingle-relay \
-  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
-# → components/ztunnel-relay/vmagent.yaml's remoteWrite URL
-```
+- the keycloak client shape + the kcadm recipe: the block above
+  + setup.md §1e (SSO is OPTIONAL for a first hub — the local
+  admin breaks glass).
+- converge: the root app's payload is WAVE-ORDERED on the hub
+  (platform → CRD-dependent → gateway/issuer → exposures); one
+  Degraded wave-1 app blocks every later wave (the app-of-apps
+  gating).
+- the LB-range probe BEFORE the first cert: §2.
 
 ## 2. The LB-range probe — BEFORE the first cert
 
@@ -261,13 +185,11 @@ kubectl run -n victoriametrics --rm -i --image=curlimages/curl \
   'http://vmsingle-internalmetrics:8429/prometheus/api/v1/query?query=count(%7Bcluster%3D%22<name>%22%7D)'
 ```
 
-STILL OPEN (the observability opt-in, not the registration): the
-kiali spoke reader — the spoke-side reader objects + the hub-side
-multi-cluster-secret (TokenRequest-minted, UID-bound — the ledger's
-rows); v3's `kiali-remote` HelmRelease has no v4 wrapper yet; the
-spoke's `charts/` opt-in is the natural shape. The spoke's gateway/
-issuer/exposures are the `plain/` opt-ins (the cb4dd78 k8x0s dir in
-git history carries the full v3-era set to port).
+STILL OPEN (observability, not registration): the kiali spoke
+reader — the spoke-side reader objects + the hub-side
+multi-cluster-secret (TokenRequest-minted, UID-bound); the spoke's
+`charts/` opt-in is the natural shape. The gateway/issuer/exposure
+set ships in `plain/` (live since the AppProjects run).
 
 ## 4. The standing checks
 

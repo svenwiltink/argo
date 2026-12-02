@@ -1,217 +1,165 @@
-# flux2 / v4 — the fleet, ArgoCD-native
+# flux2 / v4 — the fleet, ArgoCD-native (design)
 
-The fourth iteration of the hub-spoke fleet experiment, IN THIS REPO
-(github svenwiltink/flux2 — reused, not forked: the old clusters are
-being nuked, so v3's live state no longer matters; the engine-agnostic
-content keeps its git history and the flux wiring died in one commit).
-v3 (the flux-operator + ResourceSets) proved the walls live; v4
-re-derives the SAME fleet on ArgoCD 3.5 — not a port but a
+v3 (flux-operator + ResourceSets) proved the walls live; v4
+re-derives the same fleet on ArgoCD 3.6 — not a port but a
 re-expression: some v3 walls survive verbatim, several DIE by
 construction (they existed only because of flux's hub-side dry-run
-coupling), and the engine brings new ones of its own.
+coupling), the engine brings new ones. v3's live state is git
+history; the v4 fleet runs clean-bootstrapped (setup.md).
 
 ## The model (unchanged from v3)
 
-ONE hub runs the engine (ArgoCD: api/server + repo-server +
-application-controller + applicationset-controller). Spokes run
-ZERO engine — no ArgoCD CRDs, no controllers: ArgoCD holds each
-spoke's credential as a CLUSTER SECRET and applies Applications to
-the destination directly. Git is the only truth; registration is
-the DIRECTORY TREE: **a spoke exists iff `spokes/clusters/<name>/`
-does.**
+ONE hub runs the engine. Spokes run ZERO engine — no ArgoCD CRDs,
+no controllers: ArgoCD holds each spoke's credential as a CLUSTER
+SECRET and applies to the destination directly. Git is the only
+truth; **a spoke exists iff `spokes/clusters/<name>/` does.**
 
-## Why the layers SURVIVE the twist (investigated live against the
-ArgoCD deletion docs)
+## Why the layers survive the twist
 
-The v3 layers were FLUX PLUMBING: the identity KS fed the
-kubeConfig injection, the base KS carried the hub-side HelmReleases,
-the prune:false wall existed because the input-identity churn GC'd
-prune:true inventories. In v4 none of that plumbing exists — but
-the layers stay, as POLICY BOUNDARIES. Each layer is one
-(prune, preserveResourcesOnDeletion, destination) triple, and the
-Application — not the Kustomization — is the failure domain:
+The v3 layers were FLUX PLUMBING (the identity KS fed the kubeConfig
+injection; the base KS carried the hub-side HelmReleases; prune:false
+existed because the input-identity churn GC'd prune:true
+inventories). In v4 none of that plumbing exists — the layers stay
+as POLICY BOUNDARIES. Each layer is one (prune,
+preserveResourcesOnDeletion, destination) triple; the Application —
+not the Kustomization — is the failure domain:
 
-- **identity** (cluster secret; prune:true + cascade DELIBERATE):
-  the destination gate; it must die with the spoke. Its v3
-  freight (the hub ns, the RSIP bootstrap) is gone.
+- **identity** (prune:true + cascade DELIBERATE): the destination
+  gate; it must die with the spoke.
 - **platform + base** (prune:false + preserveResourcesOnDeletion:
-  true + selfHeal:false): the docs are explicit that
-  automated.prune:false protects ONLY sync-time removal — the
-  app-deletion path (appset template change, generator change,
-  spoke rename) cascades through the resources-finalizer unless
-  the APPSET sets preserveResourcesOnDeletion:true. THE WALL IS
-  TWO KNOBS. They stay separate apps deliberately: one app =
-  one failure domain — a bad istio chart render must not desync
-  the CRD/RBAC app, and a version bump and an RBAC change must
-  not share one sync history.
+  true + selfHeal:false): automated.prune:false protects ONLY
+  sync-time removal — the app-deletion path (appset change, spoke
+  rename) cascades through the resources-finalizer unless the
+  APPSET sets preserveResourcesOnDeletion:true. THE WALL IS TWO
+  KNOBS. They stay separate apps deliberately: a bad istio chart
+  render must not desync the CRD/RBAC app, and a version bump and
+  an RBAC change must not share one sync history.
 - **charts/plain** (prune:true + cascade deliberate): different
-  DESTINATIONS (the charts wrapper targets the hub, plain targets
-  the spoke) — they cannot merge even if we wanted to; the churn
-  on an appset accident is the accepted one-cycle v3 law.
+  DESTINATIONS — the charts WRAPPER targets the hub (Applications
+  live there; the inner apps do the helm→spoke work), plain
+  targets the spoke; they cannot merge.
 
-What died with the twist: the kubeConfig injection ordering, the
-hub ns per spoke, the input-identity churn (v4's generators key on
-the dir, not a provider UID), the cold-start apply, and the
-CRD-before-CR dry-run wall (ArgoCD validates against the
-DESTINATION's API and health-gates CRD establishment between
-waves).
+Died with the twist: the kubeConfig injection ordering, the hub ns
+per spoke, the input-identity churn (the generators key on the
+dir, not a provider UID), the cold-start apply, the CRD-before-CR
+dry-run wall (ArgoCD validates against the DESTINATION's API and
+health-gates CRD establishment between waves).
 
 ## The translation table (v3 → v4)
 
-| v3 (flux-operator) | v4 (argocd 3.5) |
+| v3 (flux-operator) | v4 (argocd 3.6) |
 |---|---|
-| FluxInstance + 4 controllers | the argo-cd helm install (bootstrap/, OUTSIDE git — same as the FI) |
-| root Kustomization → ./hub | the ROOT APPLICATION (app-of-apps: the hub levels + the wiring ApplicationSets) |
-| GitRepository + deploykey | ArgoCD's repo connection (the same SSH deploykey, a repo credential) |
-| **the RSIP registration + the ONE manual apply (the cold-start deadlock)** | **GONE**: the git-directory ApplicationSet generator scans the repo — the dir IS the registration, no provider object, no bootstrap circle |
-| three ResourceSets (identity/platform/addons) rendering per input | five ApplicationSets (identity/platform/base/charts/plain) over `spokes/clusters/*`, go-templated per level |
-| the spoke's kubeconfig → kubeConfig'd KSs | the spoke's kubeconfig → the CLUSTER SECRET (the destination); Applications target `{{.path.basename}}` |
-| hub-side HelmReleases + `spec.kubeConfig` (the injection vehicle) | **GONE**: ArgoCD renders helm → manifests → applies to the destination; NO HelmRelease objects exist anywhere |
-| `<< if inputs.baseOverride >>` (the RS conditional path) | the spoke's `values.yaml` + go-template conditionals in the appset ({{ if .values.istioVersion }} …) |
-| the istio 1.31 override (kustomize patches on HelmRelease objects) | the spoke's values.yaml keys (istioVersion) → the helm-source app's chart version; no kustomize needed |
-| sops: kustomize-controller native decrypt + sops-age secret | sops: the repo-server PLUGIN (the age key mounted, bootstrap/argocd-values.yaml) — a moving part the twist costs |
-| dependsOn + retry convergence | sync WAVES + health gates (ArgoCD waits for CRD health before the wave's next apps) |
-| prune:false (platform) / prune:true (addons) | syncPolicy.automated: {prune: false|true} + selfHeal per app |
-| make check: build / ns-check / class walls / rs-render | make check: build (the kustomize dirs that remain) / ns-check (VERBATIM) / sops-verify (verbatim) / **appset-render** (render the appsets' go-templates per spoke dir) |
-| kiali/radar readers, the ztunnel relay, the gateway component | VERBATIM — the observability and the gateway content are engine-agnostic (plain kustomize objects); only their APPLICATION WRAPPERS change |
+| FluxInstance + 4 controllers | the argo-cd helm install (bootstrap/, OUTSIDE git) |
+| root Kustomization → ./hub | the ROOT APPLICATION (app-of-apps: the hub apps + the wiring ApplicationSets) |
+| GitRepository + deploykey | ArgoCD's repo connection (the same SSH deploykey) |
+| the RSIP registration + the ONE manual apply | GONE: the git-directory ApplicationSet generator scans the repo — the dir IS the registration |
+| three ResourceSets (identity/platform/addons) | seven ApplicationSets (identity / platform / base ×3 / charts / plain) over `spokes/clusters/*`, go-templated per level |
+| the spoke's kubeconfig → kubeConfig'd KSs | the kubeconfig → the CLUSTER SECRET (the destination); apps target `{{.path.basename}}` |
+| hub-side HelmReleases + spec.kubeConfig | GONE: ArgoCD renders helm → manifests → applies; no HelmRelease objects exist |
+| `<< if inputs.baseOverride >>` | the spoke's `values.yaml` + go-template conditionals in the appset |
+| the istio 1.31 kustomize patches | the spoke's values.yaml keys (istioVersion → the app's chart version) |
+| sops: native decrypt + sops-age secret | sops: the repo-server PLUGIN (the age key mounted — a moving part the twist costs) |
+| dependsOn + retry convergence | sync WAVES + health gates on the hub (across appsets NOTHING gates — RUNBOOK §3) |
+| prune walls | syncPolicy.automated {prune, selfHeal} per app + the appsets' preserveResourcesOnDeletion |
+| make check: build / ns-check / class walls / rs-render | make check: build / ns-check / sops-verify / appset-render |
+| kiali/radar readers, the ztunnel relay, the gateway component | VERBATIM — engine-agnostic kustomize; only the APPLICATION WRAPPERS changed |
 
-## The walls that DIE (they existed only because flux dry-runs on the
-hub's API — ArgoCD validates against the DESTINATION's API)
+## The walls that die (flux dry-ran on the hub's API; ArgoCD validates against the destination)
 
-- **"helm never rides a spoke-targeted build"** — v3's dry-run wall
-  (the spoke has no flux CRDs → the pre-apply dry-run aborts). In v4
-  there is no hub-side dry-run: the rendered manifests validate
-  against the spoke itself.
-- **the hub-side kind allowlist** (HelmRelease/HelmRepository/
-  ConfigMap/Secret on hub-side builds) — those KINDS no longer exist
-  in the repo at all (helm = source config inside Applications).
-- **the kubeConfig injection patch** + the whole hub-side-helm
-  vehicle.
+- "helm never rides a spoke-targeted build" — no hub-side dry-run
+  exists in v4.
+- the hub-side kind allowlist — those kinds no longer exist in the
+  repo (helm = source config inside Applications).
+- the kubeConfig injection patch + the hub-side-helm vehicle.
 
-## The walls that SURVIVE verbatim
+## The walls that survive verbatim
 
-- **No kustomize namespace transformers** — explicit
+- No kustomize namespace transformers — explicit
   `metadata.namespace` everywhere (`make ns-check`).
-- **The sops round-trip rules** — the scratch must end `.enc.yaml`;
-  never `sops -e > target` (truncation); never hand-edit `.enc.yaml`.
-- **NEVER `git add -A`** — stage EXPLICIT paths (the v1 deploykey
-  leak; .gitignore carries the discipline from birth in this repo).
-- **The prune asymmetry, TWO KNOBS** — platform: prune:false (the
-  sync-time wall) + the APPSET's preserveResourcesOnDeletion:true
-  (the deletion-time wall — prune:false does NOT stop the
-  app-deletion cascade); add-ons: prune:true with the cascade
-  deliberate.
-- **The components/base split** + per-FILE routing for plain content.
-- **The registration = the dir** + the decommission = `rm -rf`.
+- The sops round-trip rules — scratch ends `.enc.yaml`; never
+  `sops -e > target` (truncation); never hand-edit `.enc.yaml`.
+- NEVER `git add -A` — stage EXPLICIT paths (the v1 deploykey leak).
+- The prune asymmetry, TWO KNOBS (above).
+- The components/base split + per-FILE routing for plain content.
+- Registration = the dir; decommission = `git rm -r`.
 
-## The NEW walls (argo-native)
+## The new walls (argo-native)
 
-- **AppProject guardrails** — destinations/namespaces/repositories
-  allowlists per project (the fleet project: hub + registered spokes
-  only; nothing may target an unregistered destination).
-- **The selfHeal discipline** — platform apps: automated+prune:false+
-  selfHeal:false (drift is VISIBLE, not auto-reverted — a hub-side
-  event must not fight a live fix); add-ons: selfHeal:true (git is
-  the truth for opt-ins).
-- **The ApplicationSet blast radius** — deleting an appset = every
-  spoke's slice of that concern (v3's "never delete an RS lightly",
-  same shape); the generator-level wall: an appset's go-template may
-  carry ONLY per-spoke values (the template is fleet law).
+- **Per-spoke AppProjects** — each spoke dir carries its
+  `project.yaml` (applied hub-side by the identity app):
+  destinations pinned to [the spoke (any ns) + the hub's argocd
+  ns] — a spoke app can never target another cluster; sourceRepos
+  = the platform repos + the spoke's chart repos. The `fleet`
+  project is HUB-ONLY (in-cluster destinations); the identity
+  appset (the registrar) stays in it — a project cannot bootstrap
+  itself.
+- **The selfHeal discipline** — platform/base: selfHeal:false
+  (drift VISIBLE, not auto-reverted); add-ons: selfHeal:true.
+- **The ApplicationSet blast radius** — an appset's go-template is
+  FLEET LAW (only per-spoke values); deleting one = every spoke's
+  slice of that concern.
 - **The repo-server is the trust boundary** — the sops key mounts
-  there; the plugin config is load-bearing (a broken plugin = the
-  fleet's secrets render as ciphertext).
+  there; a broken plugin = the fleet's secrets render as ciphertext.
 
 ## The costs, honestly
 
-- **No helm release history on the spokes** — ArgoCD renders +
-  kubectl-applies; the v3's real helm upgrades (istio-base.v3…)
-  become render-apply. Rollback = ArgoCD's own history (git-revert
-  + re-sync), not `helm rollback`. For istio this is acceptable
-  (the charts are apply-clean); for helm-heavy apps it is a real
-  semantic change.
-- **SOPS via plugin** — flux decrypts natively; here the repo-server
-  plugin (or helm `secrets://` valuesFiles) is a moving part.
-- **A stateful-ish control plane** — redis + repo-server to protect
-  (flux's controllers are stateless).
-- **The UI** — the win the twist buys: the diff/history/resource
-  tree the fleet never had.
+- No helm release history on the spokes (render-apply; rollback =
+  git-revert + re-sync). Acceptable for istio; a real semantic
+  change for helm-heavy apps.
+- SOPS via plugin (flux decrypted natively).
+- A stateful-ish control plane: redis + repo-server to protect.
+- The UI — the win the twist buys.
 
-## The levels (unchanged semantics, argo wrappers)
+## The levels
 
-| level | app source | prune | destination |
+| level | source | prune | destination |
 |---|---|---|---|
-| identity (spokes, appset) | the spoke's cluster secret (sops'd → decrypted at render); cascade DELIBERATE | **true** | hub |
-| platform (spokes) | kustomize: spokes/platform; **prune:false + preserve:true** | **false** | the spoke |
-| base (spokes) | helm: the istio/cert-manager/vm-operator charts (base/ values files); **prune:false + preserve:true** | **false** | the spoke |
-| charts (spokes) | the spoke's opt-in helm | **true** | the spoke |
-| plain (spokes) | the spoke's opt-in kustomize (incl. components/gateway-public) | **true** | the spoke |
-| the hub's own apps | hand-written Applications (hub/apps/{platform,content}.yaml) + payloads in hub/content/* | prune:false (platform) / prune:true (content) | the hub (in-cluster) |
+| identity (appset) | the spoke dir: the sops'd cluster secret + project.yaml | true | hub |
+| platform (appset) | kustomize: spokes/platform | false | the spoke |
+| base (appsets ×3) | helm: istio / cert-manager / vm-operator (base/ values) | false | the spoke |
+| charts (appset) | the WRAPPER applies the spoke's charts/ dir to the hub; the inner Applications target the spoke | true | hub → spoke |
+| plain (appset) | the spoke's opt-in kustomize | true | the spoke |
+| the hub's own apps | hand-written Applications (hub/apps) + payloads (hub/content) | mixed | the hub |
 
 ## The tree
 
 ```
 flux2 (v4)
-├── .sops.yaml / .keys/          the fleet key (unchanged)
-├── Makefile                      build / ns-check / sops-verify /
-│                                 appset-render — `make check` gates
-├── bootstrap/
-│   ├── argocd-values.yaml        the engine install (OUTSIDE git, like the FI):
-│   │                             the repo-server sops plugin + the age-key mount
-│   └── root-app.yaml             the ROOT APPLICATION (app-of-apps)
-├── base/                         THE platform, reshaped: helm VALUES per chart
-│   └── istio/{istio-base,istiod,istio-cni,ztunnel}.yaml
-│                                 (no HelmRelease objects — the apps carry
-│                                 the chart source; the values files are
-│                                 fleet law)
-├── components/                   engine-agnostic, PORTS VERBATIM from v3
-│   └── gateway-public/           (the Gateway + provisioner ConfigMap + ...)
-├── hub/                          the hub's levels (as the root app's children)
+├── .sops.yaml / .keys/     the fleet key
+├── Makefile                 build / ns-check / sops-verify / appset-render
+├── bootstrap/               argocd-values.yaml + project.yaml + root-app.yaml
+├── base/                    the platform's helm values per chart
+├── components/              gateway-public + ztunnel-relay (engine-agnostic)
+├── hub/                     the hub's apps (hub/apps) + payloads (hub/content)
 └── spokes/
-    ├── appsets/                  ★ THE WIRING: identity / platform / base /
-    │                             addons — git-directory generators over
-    │                             spokes/clusters/*, go-templated per level
-    └── clusters/
-        └── <name>/               ★ A SPOKE (empty = a hub-only fleet):
-            ├── cluster-secret.enc.yaml  the sops'd kubeconfig AS an ArgoCD
-            │                          cluster secret (the destination)
-            ├── values.yaml             the spoke's REGISTRATION VALUES
-            │                          (name + the optional version pins that
-            │                          were v3's baseOverride)
-            ├── charts/                opt-in helm (app: this dir, helm source)
-            └── plain/                 opt-in kustomize (the gateway component
-                                       include, the issuer, the apps)
+    ├── appsets/             ★ THE WIRING: identity / platform / base (×3) /
+    │                        charts / plain — git generators over
+    │                        spokes/clusters/*
+    └── clusters/<name>/     ★ A SPOKE:
+        ├── values.yaml             name + optional version pins
+        ├── cluster-secret.enc.yaml the sops'd cluster secret (JSON rest config)
+        ├── kustomization.yaml + ksops-generator.yaml    the identity build
+        ├── project.yaml            the spoke's AppProject
+        ├── charts/                 opt-in helm (applied to the hub)
+        └── plain/                  opt-in kustomize (applied to the spoke)
 ```
 
-## The registration, v4 shape
+## The registration
 
-A spoke = a dir with TWO files + optional dirs:
+A spoke = a dir with FIVE files + optional dirs:
 
-1. `cluster-secret.enc.yaml` — the kubeconfig, sops'd, shaped as the
-   ArgoCD cluster secret (`argocd.argoproj.io/secret-type: cluster`).
-   Applied by the identity appset → ArgoCD knows the destination.
-2. `values.yaml` — the spoke's declared values: at minimum
-   `name: <name>`; optionally the pins that were v3's baseOverride
-   (`istioVersion: …` — a version pin is now a VALUE, not a
-   kustomize patch on an object that no longer exists).
-3. `charts/` and/or `plain/` — the opt-ins; the appsets' git
-   generators skip absent dirs NATIVELY (v3 needed the conditional
-   path door for base; v4's opt-ins never needed a door at all).
+1. `cluster-secret.enc.yaml` — the kubeconfig, sops'd, shaped as
+   the ArgoCD cluster secret (`argocd.argoproj.io/secret-type:
+   cluster`; config = the JSON REST CONFIG — the full-yaml form is
+   rejected).
+2. `values.yaml` — at minimum `name: <name>`; optionally the pins
+   that were v3's baseOverride (`istioVersion:` etc.).
+3. `kustomization.yaml` + `ksops-generator.yaml` — the identity
+   build (KRM-file ksops; the inline form dies in the repo-server).
+4. `project.yaml` — the spoke's AppProject (the admission wall).
 
-**Onboarding = mkdir + the two files + push. NO manual apply** — the
-v3 cold-start deadlock (the RSIP circle) is gone by construction:
-the ApplicationSet controller reads the REPO, not a provider object
-someone must apply.
+`charts/` and/or `plain/` — the opt-ins; the appsets' generators
+skip absent dirs natively.
 
-## The rebuild path (the old clusters are being nuked)
-
-1. The NEW hub: install ArgoCD (bootstrap/) + the root app; the
-   hub's own app levels (radar/kiali/the gateway on the hub) port
-   from v3's deleted hub/ (in git history) as plain Applications
-   when the new hub exists.
-2. The NEW spokes: `mkdir spokes/clusters/<name>/` + the two anchors
-   (a FRESH cluster secret — k8x0s's carried credential below is the
-   PRE-NUKE one, kept as the working shape example) + the opt-ins.
-3. The readers/relay/gateway content ports VERBATIM — only the
-   wrappers change (the spoke's plain/ already rode the gateway
-   component + the replica patch through the v3→v4 reshape
-   untouched).
+Onboarding = the five files + `make check` + push. NO manual apply.
+The step-by-step: setup.md; the races to expect: RUNBOOK §3.
