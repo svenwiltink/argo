@@ -117,8 +117,8 @@ health-gates CRD establishment between waves).
 | identity (appset) | the spoke dir: the sops'd cluster secret + project.yaml | true | hub |
 | platform (appset) | kustomize: spokes/platform | false | the spoke |
 | base (appsets ×3) | helm: istio / cert-manager / vm-operator (base/ values) | false | the spoke |
-| charts (appset) | the WRAPPER applies the spoke's charts/ dir to the hub; the inner Applications target the spoke | true | hub → spoke |
-| plain (appset) | the spoke's opt-in kustomize | true | the spoke |
+| charts (appset) | the WRAPPER applies the spoke's charts/ dir to the hub; the inner Applications target the spoke — a workload app is MULTI-SOURCE: its chart + its own exposure kustomize in ONE sync | true | hub → spoke |
+| plain (appset) | the SHARED edge only (the gateway + the issuer) | true | the spoke |
 | the hub's own apps | hand-written Applications (hub/apps) + payloads (hub/content) | mixed | the hub |
 
 ## The tree
@@ -140,8 +140,11 @@ flux2 (v4)
         ├── cluster-secret.enc.yaml the sops'd cluster secret (JSON rest config)
         ├── kustomization.yaml + ksops-generator.yaml    the identity build
         ├── project.yaml            the spoke's AppProject
-        ├── charts/                 opt-in helm (applied to the hub)
-        └── plain/                  opt-in kustomize (applied to the spoke)
+        ├── charts/                 the opt-in APPS (a workload = ONE
+        │                           multi-source app: its chart + its
+        │                           exposure dir together; the build
+        │                           lists the app manifests only)
+        └── plain/                  the SHARED edge (gateway + issuer)
 ```
 
 ## The registration
@@ -159,18 +162,25 @@ A spoke = a dir with FIVE files + optional dirs:
 4. `project.yaml` — the spoke's AppProject (the admission wall).
 
 `charts/` and/or `plain/` — the opt-ins; the appsets' generators
-skip absent dirs natively. A workload app may be MULTI-SOURCE:
-the chart + its OWN exposure kustomize in ONE Application
-(charts/podinfo.yaml + charts/podinfo/ — the app owns the
-workload AND its reachability; the wrapper's build lists only the
-app manifests, a content dir is never a resource there).
+skip absent dirs natively.
 
-`override-<appset>.yaml` — the OPTIONAL per-appset helm overrides
-(override-istio / -certmanager / -vmoperator): present = merged
-ON TOP of the root's base values (helm merges valueFiles in
-order); absent = silently skipped (ignoreMissingValueFiles —
-the file IS the flag). Live-proven both directions 12-02
-(istiod cpu 100m→200m→100m).
+**The single-app workload** — ONE multi-source Application owns
+the chart AND its exposure: source 1 renders the helm chart,
+source 2 renders the exposure kustomize beside it
+(charts/podinfo.yaml + charts/podinfo/ — the ambient-labeled ns,
+ListenerSet/cert/route, the ALLOW policy); ArgoCD merges both
+renders into one sync — the workload and its reachability live
+and die together. The wrapper's build (charts/kustomization.yaml)
+lists only the app manifests; a content dir is never a resource
+there. `plain/` is the SHARED edge (the gateway + the issuer)
+only.
+
+**The override door** — `override-<appset>.yaml` (override-istio
+/ -certmanager / -vmoperator): present = merged ON TOP of the
+root's base values (helm merges valueFiles in order); absent =
+silently skipped (ignoreMissingValueFiles — the file IS the
+flag). Live-proven both directions (istiod cpu 100m→200m→100m;
+k8x0s runs 420m in production).
 
 Onboarding = the five files + `make check` + push. NO manual apply.
 The step-by-step: setup.md; the races to expect: RUNBOOK §3.

@@ -22,7 +22,8 @@ spokes/platform/  the shared spoke-side platform
 spokes/clusters/<name>/  a spoke: values.yaml +
               cluster-secret.enc.yaml + kustomization.yaml +
               ksops-generator.yaml + project.yaml + charts/ +
-              plain/ (the opt-ins)
+              plain/ (the opt-ins) + override-*.yaml (optional
+              per-appset helm overrides)
 base/         the platform's helm values
 components/   gateway-public + ztunnel-relay
 ```
@@ -41,6 +42,24 @@ optional per-appset helm overrides (`override-<appset>.yaml` —
 present = merged over the root's base values) →
 `make check` → push. **No manual apply** — the ApplicationSet
 controller reads the repo. Expect the cold-start races: RUNBOOK §3.
+
+## The app patterns
+
+**A workload = ONE app.** A multi-source Application owns the helm
+chart AND its exposure: source 1 renders the chart, source 2
+renders the exposure kustomize beside it (`charts/podinfo.yaml` +
+`charts/podinfo/` — the labeled namespace, ListenerSet, cert,
+route, policies) — ArgoCD merges both renders into one sync, so a
+workload and its reachability live and die together. The wrapper's
+build (`charts/kustomization.yaml`) lists only the app manifests;
+a content dir is never a resource. The SHARED edge (gateway +
+issuer) is the `plain/` opt-in.
+
+**A helm override = a file.** `override-<appset>.yaml` in the
+spoke dir (`override-istio` / `-certmanager` / `-vmoperator`)
+merges ON TOP of the root's base values: present = applied,
+absent = silently skipped (ignoreMissingValueFiles). The base
+stays fleet law; the spoke file carries only the deltas.
 
 **Decommission** = `git rm -r` the dir (the identity app dies → the
 cluster secret dies → the spoke's apps lose their destination).

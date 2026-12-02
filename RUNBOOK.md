@@ -110,6 +110,12 @@ stringData:
     }
 ```
 
+**The opt-ins** — `charts/` (the spoke's APPLICATIONS: a workload
+is ONE multi-source app, its chart + its exposure dir together —
+charts/podinfo.yaml + charts/podinfo/; the wrapper's build,
+charts/kustomization.yaml, lists ONLY the app manifests) and
+`plain/` (the SHARED edge: the gateway + the issuer).
+
 In doubt, PROBE before shipping: apply a throwaway secret
 (`name: <name>-probe`, same label) → `argocd login <hub> --grpc-web`
 → `argocd cluster list` → delete it — an unparseable config fails
