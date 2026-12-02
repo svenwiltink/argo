@@ -13,10 +13,12 @@ metadata:
   namespace: istio-ingress
 spec:
   # WHO may reference: the banaan namespace's ListenerSets
+  # (the from-entry's shape: group+kind+namespace — a `name` is not
+  # a field here; the CRD demands `namespace`, live-proven)
   from:
     - group: ""
       kind: Namespace
-      name: banaan
+      namespace: banaan
   # WHAT they may reference: the shared wildcard secret, and nothing
   # else in this namespace
   to:
