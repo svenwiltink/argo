@@ -36,6 +36,14 @@ spec:
       helm:
         valueFiles:
           - $values/base/istio/istiod.yaml
+        # THE MULTICLUSTER OPTION, hub-side: istiod's CLUSTER_ID —
+        # must match the kiali CR's kubernetes_config.cluster_name
+        # (k8x0t) or the hub's series + the UI split identity
+        # (Kubernetes vs k8x0t).
+        values: |
+          global:
+            multiCluster:
+              clusterName: k8x0t
     - repoURL: https://istio-release.storage.googleapis.com/charts
       chart: cni
       targetRevision: "1.30.x"
@@ -48,6 +56,12 @@ spec:
       helm:
         valueFiles:
           - $values/base/istio/ztunnel.yaml
+        # ztunnel HOISTS the key out of global (.multiCluster.
+        # clusterName → ISTIO_META_CLUSTER_ID) — same as the spoke
+        # appset; consistent with istiod's CLUSTER_ID above.
+        values: |
+          multiCluster:
+            clusterName: k8x0t
     # THE GATEWAY-API CRDs
     - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
       targetRevision: v1.7.0

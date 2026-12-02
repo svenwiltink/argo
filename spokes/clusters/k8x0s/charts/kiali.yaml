@@ -1,0 +1,37 @@
+# The kiali READER — the hub kiali's eye on this spoke: the upstream
+# kiali-server chart in remote_cluster_resources_only mode renders
+# ONLY the reader objects (ServiceAccount kiali + ClusterRole
+# kiali-viewer + the binding, ns istio-system — no server, no UI;
+# chart-templated live-proven at 2.35.0). The hub kiali connects
+# with a TokenRequest minted against that SA (8760h, audience =
+# this cluster's apiserver URL) — hub/content/kiali/
+# multi-cluster-secret.enc.yaml; the UID-binding rules: RUNBOOK's
+# ledger. The chart version MUST match the hub's kiali version
+# (2.35.0) — the reader RBAC is version-shaped.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8x0s-kiali-reader
+  namespace: argocd
+spec:
+  project: k8x0s
+  source:
+    repoURL: https://kiali.org/helm-charts
+    chart: kiali-server
+    targetRevision: 2.35.0
+    helm:
+      values: |
+        deployment:
+          remote_cluster_resources_only: true
+          instance_name: kiali
+          cluster_wide_access: true
+          view_only_mode: true
+        auth:
+          strategy: anonymous
+  destination:
+    name: k8x0s
+    namespace: istio-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

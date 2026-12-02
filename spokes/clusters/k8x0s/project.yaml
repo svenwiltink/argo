@@ -23,6 +23,7 @@ spec:
     - https://github.com/cert-manager/cert-manager.git
     - https://victoriametrics.github.io/helm-charts
     - https://github.com/kubernetes-sigs/gateway-api.git
+    - https://kiali.org/helm-charts  # the kiali READER (charts/kiali.yaml — remote_cluster_resources_only)
     - ghcr.io/stefanprodan/charts
   destinations:
     - name: k8x0s
