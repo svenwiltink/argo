@@ -1,10 +1,10 @@
-# k8x0s's PLAIN OPT-INS — everything applied TO the spoke: the
-# ambient-enrolled podinfo ns + its exposure (ListenerSet/route/
-# cert/ALLOW — the k8x0t TLS shape), the public gateway component
-# include, and the spoke's own LE issuer.
+# k8x0s's PLAIN opt-in — the SHARED edge, applied TO the spoke:
+# the public gateway component include and the spoke's own LE
+# issuer. (The PER-APP exposure sets ride their own apps now —
+# the multi-source workload+exposure pattern; podinfo's moved to
+# charts/podinfo/.)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - podinfo
   - gateway
   - issuer

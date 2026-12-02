@@ -1,14 +1,14 @@
-# k8x0s's opt-in helm — podinfo. The v4 shape: an Application with
-# an OCI helm source (ghcr.io — REGISTERED on the hub: OCI helm
-# repos MUST be declared, unlike https helm repos; RUNBOOK §1 2b).
-# ArgoCD renders the chart + applies to the spoke directly.
-#
-# The NAMESPACE does NOT ride here: CreateNamespace would mint a
-# BARE ns and selfHeal would then FIGHT the ambient label that the
-# plain/ opt-in applies (the fleet convention — mesh identity + L4
-# telemetry legs). The labeled ns rides plain/podinfo-ns.yaml; this
-# app's first sync(s) fail until it lands — the retry block covers
-# the gap (the fleet's cold-race law, RUNBOOK §3).
+# k8x0s's opt-in helm — podinfo, CHART + EXPOSURE in ONE app: a
+# MULTI-SOURCE Application — source 1 renders the OCI chart
+# (ghcr.io — REGISTERED on the hub: OCI helm repos MUST be
+# declared, unlike https helm repos), source 2 renders the
+# exposure kustomize (charts/podinfo/: the ambient-labeled
+# namespace, ListenerSet/cert/route, the ALLOW policy — the old
+# plain/podinfo/ opt-in, verbatim). ArgoCD merges both renders
+# into ONE sync: the app owns the workload AND its reachability,
+# and the kind ordering (Namespace first) covers the gap the
+# retry block used to paper over — the labeled ns now rides the
+# app itself (CreateNamespace would mint a BARE ns; it stays off).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -16,13 +16,16 @@ metadata:
   namespace: argocd
 spec:
   project: k8x0s
-  source:
-    repoURL: ghcr.io/stefanprodan/charts
-    chart: podinfo
-    targetRevision: 6.7.x
-    helm:
-      values: |
-        replicaCount: 1
+  sources:
+    - repoURL: ghcr.io/stefanprodan/charts
+      chart: podinfo
+      targetRevision: 6.7.x
+      helm:
+        values: |
+          replicaCount: 1
+    - repoURL: ssh://git@github.com/svenwiltink/flux2.git
+      targetRevision: main
+      path: spokes/clusters/k8x0s/charts/podinfo
   destination:
     name: k8x0s
     namespace: podinfo

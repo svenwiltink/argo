@@ -1,0 +1,11 @@
+# The charts/ build — the WRAPPER (k8x0s-charts, from the charts
+# appset) applies THIS to the HUB: the Application manifests only.
+# A content dir (podinfo/) is NEVER a resource here — it is
+# reachable only as its app's SECOND SOURCE (the multi-source
+# workload+exposure pattern); the hub-bound build must never render
+# spoke-bound objects, and vice versa.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kiali.yaml
+  - podinfo.yaml
