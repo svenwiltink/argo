@@ -12,9 +12,12 @@
 # `namespace: istio-system` transformer line: the policy applied
 # 'not bound' and the gateway 403'd the whole host.
 #
-# The multi-cluster-secret (the spoke reader tokens) is NOT here yet:
-# no spoke exists — it lands with the first spoke's onboarding (the
-# reader mint + the UID-binding rules, DESIGN/README).
+# The multi-cluster-secret (the spoke reader tokens) IS here: one
+# stringData key per spoke (k8x0s so far), the kubeconfig minted
+# via TokenRequest against the spoke's reader SA (charts/kiali.yaml
+# — the reader-only kiali-server chart; the UID-binding rules in
+# the RUNBOOK ledger). The label rides the secret file itself
+# (the operator's AUTODETECT: kiali.io/multiCluster=true).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # THE SOPS DIFFERENCE (v3 → v4): flux's kustomize-controller decrypted

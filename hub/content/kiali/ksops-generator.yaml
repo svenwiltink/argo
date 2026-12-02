@@ -4,3 +4,4 @@ metadata:
   name: kiali-oidc
 files:
   - oidc-secret.enc.yaml
+  - multi-cluster-secret.enc.yaml
