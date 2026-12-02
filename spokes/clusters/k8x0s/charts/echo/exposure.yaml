@@ -69,7 +69,10 @@ spec:
     kind: Gateway
     group: gateway.networking.k8s.io
     name: istio-public
-    namespace: istio-ingress
+    # NO namespace on the targetRef — istio's webhook REJECTS the
+    # field outright ("cross namespace referencing is not currently
+    # supported", live-proven); the binding is the POLICY'S own
+    # namespace, which is explicit istio-ingress above.
   action: ALLOW
   rules:
   - to:
