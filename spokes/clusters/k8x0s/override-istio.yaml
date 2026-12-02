@@ -1,0 +1,7 @@
+# THE DEMO OVERRIDE (remove me): proves the override door — this
+# file's presence bumps istiod's pilot CPU request over the base
+# (base/istio/istiod.yaml: 100m); its absence silently reverts.
+pilot:
+  resources:
+    requests:
+      cpu: 200m
