@@ -69,6 +69,7 @@ spec:
     kind: Gateway
     group: gateway.networking.k8s.io
     name: istio-public
+    namespace: istio-ingress
   action: ALLOW
   rules:
   - to:
